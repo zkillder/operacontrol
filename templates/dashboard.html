@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Operacional{% endblock %}
+{% block page_title %}Dashboard Operacional{% endblock %}
+
+{% block content %}
+<!-- FILTRO DE PERÍODO -->
+<div class="card" style="padding:14px 20px;margin-bottom:20px;">
+  <form method="GET" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+    <div class="form-group" style="flex:1;min-width:140px;">
+      <label class="form-label">Data início</label>
+      <input type="date" name="inicio" class="form-control" value="{{ inicio }}">
+    </div>
+    <div class="form-group" style="flex:1;min-width:140px;">
+      <label class="form-label">Data fim</label>
+      <input type="date" name="fim" class="form-control" value="{{ fim }}">
+    </div>
+    <button type="submit" class="btn btn-primary" style="margin-bottom:1px;"><i class="fas fa-search"></i> Filtrar</button>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary" style="margin-bottom:1px;">Hoje</a>
+  </form>
+</div>
+
+<!-- CARDS TOTAIS -->
+<div class="stats-grid" style="margin-bottom:20px;">
+  <div class="stat-card">
+    <div class="stat-icon icon-accent"><i class="fas fa-list-check"></i></div>
+    <div class="stat-value">{{ totais.total_movs or 0 }}</div>
+    <div class="stat-label">Movimentações</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon icon-success"><i class="fas fa-boxes-stacked"></i></div>
+    <div class="stat-value">{{ totais.total_itens or 0 }}</div>
+    <div class="stat-label">Itens movimentados</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon icon-purple"><i class="fas fa-check-double"></i></div>
+    <div class="stat-value">{{ totais.total_conferidos or 0 }}</div>
+    <div class="stat-label">Itens conferidos</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon icon-success"><i class="fas fa-dollar-sign"></i></div>
+    <div class="stat-value" style="font-size:18px;">R$ {{ "{:,.2f}".format(totais.faturamento|float).replace(',', 'X').replace('.', ',').replace('X', '.') }}</div>
+    <div class="stat-label">Faturamento</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon icon-warning"><i class="fas fa-gift"></i></div>
+    <div class="stat-value" style="font-size:18px;">R$ {{ "{:,.2f}".format(totais.sem_financeiro|float).replace(',', 'X').replace('.', ',').replace('X', '.') }}</div>
+    <div class="stat-label">Cortesias / Req.</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon icon-danger"><i class="fas fa-users"></i></div>
+    <div class="stat-value">{{ totais.total_consultores or 0 }}</div>
+    <div class="stat-label">Consultores ativos</div>
+  </div>
+</div>
+
+<!-- GRÁFICOS -->
+<div class="chart-grid-2-1">
+
+  <!-- Movimentações por dia -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-chart-bar icon-accent"></i>Movimentações por Dia</span>
+    </div>
+    <div style="padding:16px 20px;">
+      <canvas id="chartDias" height="100"></canvas>
+    </div>
+  </div>
+
+  <!-- Por tipo -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-chart-pie icon-accent"></i>Por Tipo</span>
+    </div>
+    <div style="padding:16px 20px;">
+      <canvas id="chartTipos" height="160"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="chart-grid-1-1">
+
+  <!-- Ranking consultores -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-trophy icon-warning"></i>Ranking de Consultores</span>
+    </div>
+    <div>
+      {% for c in por_consultor %}
+      {% set max_val = por_consultor[0].total_movs if por_consultor else 1 %}
+      <div class="rank-row">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="rank-number {% if loop.index==1 %}gold{% endif %}">{{ loop.index }}</div>
+            <span class="rank-name">{{ c.consultor }}</span>
+          </div>
+          <div style="text-align:right;">
+            <div class="rank-value">{{ c.total_movs }} mov.</div>
+            <div class="rank-sub">{{ c.total_itens or 0 }} itens</div>
+          </div>
+        </div>
+        <div class="rank-bar-track">
+          <div class="rank-bar-fill" style="width:{{ ((c.total_movs / max_val) * 100)|int }}%;"></div>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-text">Sem dados no período</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Status das movimentações -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-circle-half-stroke icon-accent"></i>Status das Movimentações</span>
+    </div>
+    <div style="padding:16px 20px;">
+      <canvas id="chartStatus" height="180"></canvas>
+    </div>
+    <div style="padding:0 20px 16px;">
+      {% for s in por_status %}
+      <div class="status-list-row">
+        <span class="status-list-label">{{ s.status }}</span>
+        <span class="status-list-value">{{ s.qtd }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- TABELA DETALHE POR TIPO -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title"><i class="fas fa-table icon-accent"></i>Detalhe por Tipo de Movimentação</span>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="tbl-inline">
+      <thead>
+        <tr>
+          <th style="text-align:left;">Tipo</th>
+          <th style="text-align:center;">Movimentações</th>
+          <th style="text-align:center;">Itens</th>
+          <th style="text-align:right;">Valor Total</th>
+          <th style="text-align:center;">Financeiro?</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in por_tipo %}
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="width:10px;height:10px;border-radius:50%;background:{{ t.cor or 'var(--gray-400)' }};flex-shrink:0;"></div>
+              <i class="fas {{ t.icone or 'fa-box' }}" style="color:{{ t.cor or 'var(--gray-500)' }};font-size:12px;"></i>
+              <span style="font-weight:600;">{{ t.nome }}</span>
+            </div>
+          </td>
+          <td style="text-align:center;font-weight:700;">{{ t.qtd }}</td>
+          <td class="td-muted" style="text-align:center;">{{ t.total_itens or 0 }}</td>
+          <td style="text-align:right;font-weight:700;color:{% if t.afeta_financeiro %}var(--success){% else %}var(--gray-500){% endif %};">
+            R$ {{ "{:,.2f}".format(t.total_valor|float).replace(',', 'X').replace('.', ',').replace('X', '.') }}
+          </td>
+          <td style="text-align:center;">
+            {% if t.afeta_financeiro %}
+            <span class="pill-badge pill-yes">Sim</span>
+            {% else %}
+            <span class="pill-badge pill-no">Não</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-text">Sem dados no período</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const diasData   = {{ por_dia | tojson }};
+const tiposData  = {{ por_tipo | tojson }};
+const statusData = {{ por_status | tojson }};
+
+// Detect grid color from theme
+const gridColor = getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#e5e7eb';
+
+// Gráfico dias
+new Chart(document.getElementById('chartDias').getContext('2d'), {
+  data: {
+    labels: diasData.map(d => d.dia),
+    datasets: [
+      { type:'bar', label:'Movimentações', data: diasData.map(d => d.qtd),
+        backgroundColor:'rgba(37,99,235,.2)', borderColor:'rgba(37,99,235,.6)',
+        borderWidth:1, borderRadius:4, yAxisID:'y' },
+      { type:'line', label:'Faturamento (R$)', data: diasData.map(d => d.fat),
+        borderColor:'#10b981', backgroundColor:'rgba(16,185,129,.07)',
+        tension:0.4, pointRadius:3, fill:true, yAxisID:'y1' }
+    ]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ position:'bottom', labels:{ font:{family:'Inter'}, boxWidth:12 } } },
+    scales:{
+      y:{ position:'left', ticks:{ font:{size:10} }, grid:{color:gridColor} },
+      y1:{ position:'right', ticks:{ callback:v=>'R$'+Number(v).toLocaleString('pt-BR'), font:{size:10} }, grid:{display:false} },
+      x:{ ticks:{font:{size:10}}, grid:{display:false} }
+    }
+  }
+});
+
+// Gráfico tipos (pizza)
+if (tiposData.length) {
+  new Chart(document.getElementById('chartTipos').getContext('2d'), {
+    type:'doughnut',
+    data: {
+      labels: tiposData.map(t => t.nome),
+      datasets:[{ data: tiposData.map(t => t.qtd),
+        backgroundColor: tiposData.map(t => t.cor || '#94a3b8'),
+        borderWidth:2, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#fff' }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'60%',
+      plugins:{ legend:{ position:'bottom', labels:{ font:{family:'Inter',size:11}, boxWidth:10 } } } }
+  });
+}
+
+// Gráfico status
+if (statusData.length) {
+  const cores = {'Finalizado':'#10b981','Aberto':'#f59e0b','Em Conferência':'#8b5cf6',
+                 'Conferido':'#06b6d4','Cancelado':'#ef4444'};
+  new Chart(document.getElementById('chartStatus').getContext('2d'), {
+    type:'doughnut',
+    data: {
+      labels: statusData.map(s => s.status),
+      datasets:[{ data: statusData.map(s => s.qtd),
+        backgroundColor: statusData.map(s => cores[s.status] || '#94a3b8'),
+        borderWidth:2, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#fff' }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'55%',
+      plugins:{ legend:{ display:false } } }
+  });
+}
+</script>
+{% endblock %}

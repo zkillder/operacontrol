@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block title %}Nova Movimentação{% endblock %}
+{% block page_title %}Nova Movimentação{% endblock %}
+{% block head %}
+<style>
+.item-row { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:8px; align-items:center; padding:10px 0; border-bottom:1px solid var(--border); }
+.item-row:last-child { border-bottom:none; }
+.total-box { background:var(--gray-50); border:1px solid var(--border); border-radius:10px; padding:16px 20px; margin-top:12px; }
+.total-line { display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:14px; }
+.total-line.grand { font-size:16px; font-weight:700; border-top:1px solid var(--border); padding-top:10px; margin-top:6px; }
+</style>
+{% endblock %}
+{% block content %}
+<div style="max-width:860px;">
+  <form method="POST" id="formCadastrar">
+    <input type="hidden" name="itens_json" id="itensJson" value="[]">
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header"><span class="card-title">Dados da Movimentação</span></div>
+      <div class="card-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+          <div class="form-group">
+            <label class="form-label">Tipo *</label>
+            <select name="tipo_id" class="form-control" required>
+              <option value="">Selecione o tipo...</option>
+              {% for t in tipos %}
+              <option value="{{ t.id }}">
+                {{ t.nome }}{% if not t.afeta_financeiro %} (sem financeiro){% endif %}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nº Documento (NF, Pedido, OS...)</label>
+            <input type="text" name="numero_doc" class="form-control" placeholder="Ex: NF-001234">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cliente</label>
+            <input type="text" name="cliente" class="form-control" placeholder="Nome do cliente">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Consultor *</label>
+            <select name="consultor" class="form-control" required>
+              {% for c in consultores %}
+              <option value="{{ c.nome }}" {% if c.nome == session.consultor %}selected{% endif %}>{{ c.nome }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Data *</label>
+            <input type="date" name="data" class="form-control" value="{{ hoje }}" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Destino</label>
+            <input type="text" name="destino" class="form-control" placeholder="Cidade, filial...">
+          </div>
+          <div class="form-group" style="grid-column:1/-1;">
+            <label class="form-label">Observação</label>
+            <textarea name="observacao" class="form-control" rows="2" placeholder="Observações adicionais..."></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ITENS -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="card-title">Itens</span>
+        <button type="button" class="btn btn-sm btn-primary" onclick="abrirAddItem()"><i class="fas fa-plus"></i> Adicionar</button>
+      </div>
+      <div class="card-body" style="padding:0;">
+        <div id="listaItens" style="padding:0 16px;">
+          <div id="emptyItems" style="text-align:center;padding:32px;color:#94a3b8;font-size:13px;">
+            <i class="fas fa-box-open" style="font-size:24px;margin-bottom:8px;display:block;"></i>
+            Nenhum item adicionado. Clique em "Adicionar" para inserir produtos.
+          </div>
+        </div>
+        <div class="total-box">
+          <div class="total-line"><span>Subtotal</span><span id="lblSubtotal">R$ 0,00</span></div>
+          <div class="total-line">
+            <span>Desconto (R$)</span>
+            <input type="number" name="desconto" id="desconto" min="0" step="0.01" value="0" class="form-control" style="width:120px;text-align:right;" onchange="calcTotal()">
+          </div>
+          <div class="total-line grand"><span>Total Final</span><span id="lblTotal" style="color:var(--accent);">R$ 0,00</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <a href="{{ url_for('listar') }}" class="btn btn-outline">Cancelar</a>
+      <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> Criar Movimentação</button>
+    </div>
+  </form>
+</div>
+
+<!-- Modal Add Item -->
+<div id="modalItem" class="min-modal">
+  <div class="min-modal-content" style="max-width:500px;">
+    <div class="min-modal-header">
+      <h3>Adicionar Item</h3>
+      <button class="min-modal-close" onclick="closeModal('modalItem')">×</button>
+    </div>
+    <div class="form-group mb-2">
+      <label class="form-label">Buscar produto (código ou nome)</label>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="buscaProd" class="form-control" placeholder="Digite o código ou nome..." oninput="buscarProduto(this.value)">
+        <button type="button" class="btn btn-outline btn-sm" onclick="buscarProduto(document.getElementById('buscaProd').value)"><i class="fas fa-search"></i></button>
+      </div>
+    </div>
+    <div id="resultadoBusca" style="margin-bottom:10px;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+      <div class="form-group"><label class="form-label">Código produto</label><input type="text" id="iCodigo" class="form-control" placeholder="SKU"></div>
+      <div class="form-group"><label class="form-label">Código barras</label><input type="text" id="iBarras" class="form-control"></div>
+    </div>
+    <div class="form-group mb-2"><label class="form-label">Descrição *</label><input type="text" id="iDesc" class="form-control" placeholder="Descrição do produto" required></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
+      <div class="form-group"><label class="form-label">Quantidade *</label><input type="number" id="iQtd" class="form-control" value="1" min="0.001" step="0.001" required></div>
+      <div class="form-group"><label class="form-label">Preço unitário (R$)</label><input type="number" id="iPreco" class="form-control" value="0" min="0" step="0.01"></div>
+    </div>
+    <input type="hidden" id="iProdutoId" value="">
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" onclick="closeModal('modalItem')" class="btn btn-outline">Cancelar</button>
+      <button type="button" onclick="adicionarItem()" class="btn btn-primary">Adicionar</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let itens = [];
+const produtosDB = {{ produtos | tojson }};
+
+function abrirAddItem() {
+  document.getElementById('buscaProd').value = '';
+  document.getElementById('iCodigo').value = '';
+  document.getElementById('iBarras').value = '';
+  document.getElementById('iDesc').value = '';
+  document.getElementById('iQtd').value = '1';
+  document.getElementById('iPreco').value = '0';
+  document.getElementById('iProdutoId').value = '';
+  document.getElementById('resultadoBusca').innerHTML = '';
+  openModal('modalItem');
+  setTimeout(() => document.getElementById('buscaProd').focus(), 100);
+}
+
+function fecharModal() { closeModal('modalItem'); }
+
+function buscarProduto(q) {
+  if (!q || q.length < 2) { document.getElementById('resultadoBusca').innerHTML = ''; return; }
+  const q_lower = q.toLowerCase();
+  const found = produtosDB.filter(p =>
+    (p.codigo_produto && p.codigo_produto.toLowerCase().includes(q_lower)) ||
+    (p.codigo_barras  && p.codigo_barras.toLowerCase().includes(q_lower)) ||
+    (p.descricao      && p.descricao.toLowerCase().includes(q_lower))
+  ).slice(0, 5);
+  if (!found.length) {
+    document.getElementById('resultadoBusca').innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:4px 0;">Nenhum produto encontrado — preencha manualmente.</div>';
+    return;
+  }
+  document.getElementById('resultadoBusca').innerHTML = found.map(p => `
+    <div onclick="selecionarProduto(${p.id})" style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin-bottom:4px;font-size:13px;transition:background .15s;"
+      onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background=''">
+      <b>${p.codigo_produto}</b> — ${p.descricao}
+      <span style="float:right;color:#2563eb;font-weight:600;">R$ ${parseFloat(p.preco_venda||0).toFixed(2).replace('.',',')} · Estoque: ${p.estoque_atual}</span>
+    </div>`).join('');
+}
+
+function selecionarProduto(id) {
+  const p = produtosDB.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('iProdutoId').value  = p.id;
+  document.getElementById('iCodigo').value     = p.codigo_produto || '';
+  document.getElementById('iBarras').value     = p.codigo_barras || '';
+  document.getElementById('iDesc').value       = p.descricao || '';
+  document.getElementById('iPreco').value      = parseFloat(p.preco_venda || 0).toFixed(2);
+  document.getElementById('resultadoBusca').innerHTML = `<div style="background:#ecfdf5;color:#065f46;padding:8px 10px;border-radius:8px;font-size:13px;margin-bottom:4px;">✓ ${p.descricao} selecionado</div>`;
+  document.getElementById('iQtd').focus();
+}
+
+function adicionarItem() {
+  const desc = document.getElementById('iDesc').value.trim();
+  if (!desc) { alert('Preencha a descrição.'); return; }
+  const qtd   = parseFloat(document.getElementById('iQtd').value) || 1;
+  const preco = parseFloat(document.getElementById('iPreco').value) || 0;
+  itens.push({
+    produto_id:    document.getElementById('iProdutoId').value || null,
+    codigo_produto:document.getElementById('iCodigo').value.trim(),
+    codigo_barras: document.getElementById('iBarras').value.trim(),
+    descricao:     desc,
+    quantidade:    qtd,
+    preco_unitario:preco,
+  });
+  renderItens();
+  fecharModal();
+}
+
+function removerItem(i) { itens.splice(i, 1); renderItens(); }
+
+function renderItens() {
+  document.getElementById('itensJson').value = JSON.stringify(itens);
+  const div = document.getElementById('listaItens');
+  if (!itens.length) {
+    div.innerHTML = '<div id="emptyItems" style="text-align:center;padding:32px;color:#94a3b8;font-size:13px;"><i class="fas fa-box-open" style="font-size:24px;margin-bottom:8px;display:block;"></i>Nenhum item adicionado.</div>';
+    calcTotal(); return;
+  }
+  div.innerHTML = `
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;padding:8px 0;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;">
+      <span>Produto</span><span>Qtd</span><span>Preço unit.</span><span></span>
+    </div>` +
+    itens.map((it, i) => `
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #f1f5f9;">
+      <div><div style="font-size:13px;font-weight:600;">${it.descricao}</div><div style="font-size:11px;color:#94a3b8;">${it.codigo_produto || ''}</div></div>
+      <span style="font-size:13px;">${it.quantidade}</span>
+      <span style="font-size:13px;">R$ ${it.preco_unitario.toFixed(2).replace('.',',')}</span>
+      <button type="button" onclick="removerItem(${i})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:14px;padding:4px;"><i class="fas fa-trash"></i></button>
+    </div>`).join('');
+  calcTotal();
+}
+
+function calcTotal() {
+  const subtotal = itens.reduce((s, it) => s + it.quantidade * it.preco_unitario, 0);
+  const desconto = parseFloat(document.getElementById('desconto').value) || 0;
+  const total = Math.max(0, subtotal - desconto);
+  document.getElementById('lblSubtotal').textContent = 'R$ ' + subtotal.toFixed(2).replace('.', ',');
+  document.getElementById('lblTotal').textContent    = 'R$ ' + total.toFixed(2).replace('.', ',');
+}
+
+document.getElementById('formCadastrar').addEventListener('submit', function() {
+  document.getElementById('itensJson').value = JSON.stringify(itens);
+});
+</script>
+{% endblock %}

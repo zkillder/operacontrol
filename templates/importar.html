@@ -1,0 +1,80 @@
+{% extends "base.html" %} {% block title %}Importar Planilha{% endblock %} {%
+block page_title %}Importar Planilha{% endblock %} {% block content %}
+<div style="max-width: 600px">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Importar Planilha de Controle de Envio</span>
+    </div>
+    <div class="card-body">
+      <div
+        style="
+          background: #eff6ff;
+          border: 1px solid #bfdbfe;
+          border-radius: 10px;
+          padding: 14px 16px;
+          margin-bottom: 20px;
+          font-size: 13px;
+          color: #1e40af;
+        "
+      >
+        <b
+          ><i class="fas fa-circle-info" style="margin-right: 6px"></i>Planilha
+          de Controle de Envio</b
+        ><br /><br />
+        O sistema detecta automaticamente a aba <b>SISTEMA</b> e importa:<br /><br />
+        • <b>Nro. Nota</b> → Número do documento<br />
+        • <b>Nome Parceiro</b> → Cliente<br />
+        • <b>Apelido Vendedor</b> → Consultor<br />
+        • <b>Status conferência</b> → Tipo (Despacho, Balcão, Oficina...)<br />
+        • <b>Vlr. Nota</b> → Valor<br />
+        • <b>Destino + Transporte</b> → Destino<br />
+        • <b>Volume</b> → Quantidade
+      </div>
+
+      <form
+        method="POST"
+        action="{{ url_for('importar') }}"
+        enctype="multipart/form-data"
+      >
+        <div class="form-group" style="margin-bottom: 16px">
+          <label class="form-label">Arquivo Excel (.xlsx) *</label>
+          <input
+            type="file"
+            name="file"
+            accept=".xlsx"
+            class="form-control"
+            required
+          />
+        </div>
+        <div class="form-group" style="margin-bottom: 20px">
+          <label class="form-label"
+            >Tipo de Movimentação (opcional para planilha genérica)</label
+          >
+          <select name="tipo_id" class="form-control">
+            <option value="">Detectar automaticamente pela planilha</option>
+            {% for t in tipos %}
+            <option value="{{ t.id }}">{{ t.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button
+          type="submit"
+          class="btn btn-primary btn-block"
+          style="padding: 12px"
+        >
+          <i class="fas fa-upload"></i> Importar Planilha
+        </button>
+      </form>
+
+      <div style="margin-top: 16px; text-align: center">
+        <a
+          href="{{ url_for('modelo_excel') }}"
+          class="btn btn-secondary btn-sm"
+        >
+          <i class="fas fa-download"></i> Baixar modelo genérico
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

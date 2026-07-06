@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Minha Senha — OperaControl{% endblock %}
+{% block page_title %}Minha Senha{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left"><h2>Alterar Minha Senha</h2><p>Logado como <strong>{{ session.consultor }}</strong></p></div>
+  <a href="{{ url_for('index') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Voltar</a>
+</div>
+<div class="card" style="max-width:460px;">
+  <div class="card-header"><span class="card-title"><i class="fas fa-lock"></i> Nova Senha</span></div>
+  <div class="card-body">
+    <form method="POST">
+      <div class="form-group">
+        <label class="form-label">Senha atual <span class="req">*</span></label>
+        <input type="password" name="senha_atual" class="form-control" required autofocus>
+      </div>
+      <div class="form-group mt-2">
+        <label class="form-label">Nova senha <span class="req">*</span></label>
+        <input type="password" name="nova_senha" class="form-control" minlength="6" placeholder="Mínimo 6 caracteres" required>
+      </div>
+      <div class="form-group mt-2">
+        <label class="form-label">Confirmar nova senha <span class="req">*</span></label>
+        <input type="password" name="confirma" class="form-control" minlength="6" required>
+      </div>
+      <div class="divider"></div>
+      <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-save"></i> Salvar Nova Senha</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

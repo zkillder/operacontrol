@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Consultores — OperaControl{% endblock %}
+{% block page_title %}Consultores{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left"><h2>Gerenciar Consultores</h2><p>Usuários com acesso ao sistema</p></div>
+</div>
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><span class="card-title"><i class="fas fa-users"></i> Usuários</span><span class="badge badge-neutral">{{ consultores|length }}</span></div>
+    <div class="table-wrapper">
+      <table>
+        <thead><tr><th>#</th><th>Nome</th><th>Perfil</th><th>Ações</th></tr></thead>
+        <tbody>
+          {% for c in consultores %}
+          <tr>
+            <td data-label="#"><strong>{{ c.id }}</strong></td>
+            <td data-label="Nome">{{ c.nome }}</td>
+            <td data-label="Perfil">
+              {% if c.nome=='Admin' %}<span class="badge badge-blue"><i class="fas fa-shield-halved"></i> Admin</span>
+              {% else %}<span class="badge badge-neutral">Consultor</span>{% endif %}
+            </td>
+            <td data-label="Ações">
+              <div class="flex gap-1">
+                <button onclick="abrirModal({{ c.id }},'{{ c.nome }}')" class="btn btn-sm btn-outline" data-tooltip="Trocar senha">
+                  <i class="fas fa-key"></i>
+                </button>
+                {% if c.nome!='Admin' %}
+                <form method="POST" action="{{ url_for('excluir_consultor', id=c.id) }}" style="display:inline;">
+                  <button type="submit" class="btn btn-sm btn-danger" data-confirm="Excluir {{ c.nome }}?" data-tooltip="Excluir">
+                    <i class="fas fa-trash"></i>
+                  </button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center">Nenhum consultor.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title"><i class="fas fa-user-plus"></i> Novo Consultor</span></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('novo_consultor') }}">
+        <div class="form-group">
+          <label class="form-label">Nome completo <span class="req">*</span></label>
+          <input type="text" name="nome" class="form-control" placeholder="Nome do consultor" required autofocus>
+        </div>
+        <div class="form-group mt-2">
+          <label class="form-label">Senha inicial <span class="req">*</span></label>
+          <input type="password" name="senha" class="form-control" placeholder="Mínimo 6 caracteres" minlength="6" required>
+          <span class="form-hint">O consultor pode trocar a senha depois em "Minha Senha".</span>
+        </div>
+        <div class="divider"></div>
+        <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-user-plus"></i> Criar Consultor</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modalSenha" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center;backdrop-filter:blur(3px);">
+  <div style="background:#fff;border-radius:var(--radius-xl);padding:32px;width:400px;max-width:95vw;box-shadow:var(--shadow-xl);">
+    <h3 style="margin-bottom:6px;font-size:17px;font-weight:700;"><i class="fas fa-key" style="color:var(--brand);"></i> Trocar Senha</h3>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px;">Consultor: <strong id="modalNome"></strong></p>
+    <form method="POST" id="formSenha">
+      <div class="form-group">
+        <label class="form-label">Nova senha <span class="req">*</span></label>
+        <input type="password" name="nova_senha" class="form-control" placeholder="Mínimo 6 caracteres" minlength="6" required autofocus>
+      </div>
+      <div class="flex gap-2 mt-3">
+        <button type="submit" class="btn btn-primary" style="flex:1;justify-content:center;"><i class="fas fa-save"></i> Salvar</button>
+        <button type="button" onclick="fecharModal()" class="btn btn-outline" style="flex:1;justify-content:center;">Cancelar</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+function abrirModal(id,nome){document.getElementById('modalNome').textContent=nome;document.getElementById('formSenha').action='/consultores/trocar_senha/'+id;document.getElementById('modalSenha').style.display='flex';}
+function fecharModal(){document.getElementById('modalSenha').style.display='none';}
+document.getElementById('modalSenha').addEventListener('click',e=>{if(e.target===document.getElementById('modalSenha'))fecharModal();});
+</script>
+{% endblock %}

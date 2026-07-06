@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirmação de Entrega — OperaControl</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% if sucesso and despacho.entrega_latitude and despacho.entrega_longitude %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  {% endif %}
+</head>
+<body style="background: #f3f4f6; color: #111827; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 16px;">
+<div style="max-width: 480px; width: 100%;">
+
+  <!-- CARD PRINCIPAL -->
+  <div class="card" style="border-radius: var(--radius-lg); padding: 32px; box-shadow: var(--shadow-md); background: #ffffff;">
+    <div style="text-align: center; margin-bottom: 24px;">
+      <div style="width: 48px; height: 48px; background: #0f172a; color: white; border-radius: var(--radius); display: inline-flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px; box-shadow: var(--shadow-sm);">
+        <i class="fas fa-cubes"></i>
+      </div>
+      <h1 style="font-size: 18px; font-weight: 800; color: #0f172a; margin: 0;">OperaControl</h1>
+      <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 4px;">Comprovante e Confirmação de Entrega</p>
+    </div>
+
+    <!-- SE JÁ ESTIVER ENTREGUE (RECIBO DIGITAL SÓ CORPO) -->
+    {% if sucesso %}
+    <div class="alert alert-success" style="margin-bottom: 20px; justify-content: center;">
+      <i class="fas fa-circle-check"></i> Recebimento Confirmado!
+    </div>
+    
+    <div class="confirm-info-grid" style="margin-top: 0; margin-bottom: 18px;">
+      <div class="confirm-info-item">
+        <div class="label">Documento</div>
+        <div class="value font-mono">{{ despacho.numero_doc or despacho.id }}</div>
+      </div>
+      <div class="confirm-info-item">
+        <div class="label">Cliente</div>
+        <div class="value">{{ despacho.cliente or '—' }}</div>
+      </div>
+      <div class="confirm-info-item" style="grid-column: span 2;">
+        <div class="label">Destinatário/Recebedor</div>
+        <div class="value">{{ despacho.entrega_recebedor or 'Confirmado' }}</div>
+      </div>
+      <div class="confirm-info-item" style="grid-column: span 2;">
+        <div class="label">Data/Hora da Entrega</div>
+        <div class="value">{{ data_hora or despacho.data_confirmacao }}</div>
+      </div>
+    </div>
+
+    {% if despacho.entrega_assinatura %}
+    <div style="margin-bottom: 18px;">
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Assinatura Digital</div>
+      <div style="border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; background: #ffffff; text-align: center;">
+        <img src="{{ despacho.entrega_assinatura }}" alt="Assinatura" style="max-height: 80px; max-width: 100%; display: block; margin: 0 auto; filter: contrast(1.2);">
+      </div>
+    </div>
+    {% endif %}
+
+    {% if despacho.entrega_latitude and despacho.entrega_longitude %}
+    <div style="margin-bottom: 6px;">
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Geolocalização Registrada</div>
+      <div id="receiptMap" style="height: 180px; border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden;"></div>
+    </div>
+    {% else %}
+    <div style="font-size: 12px; color: var(--text-muted); text-align: center; border: 1px dashed var(--border); padding: 12px; border-radius: var(--radius);">
+      <i class="fas fa-location-dot"></i> Confirmação efetuada sem GPS.
+    </div>
+    {% endif %}
+
+    <!-- FORMULÁRIO DE CONFIRMAÇÃO (SE NÃO ENTREGUE) -->
+    {% else %}
+    
+    <div style="background: var(--gray-50); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 18px;">
+      <div class="confirm-info-grid" style="margin: 0; gap: 8px;">
+        <div class="confirm-info-item"><div class="label">Pedido</div><div class="value font-mono">#{{ despacho.id }}</div></div>
+        <div class="confirm-info-item"><div class="label">Doc/NF</div><div class="value font-mono">{{ despacho.numero_doc or '—' }}</div></div>
+        <div class="confirm-info-item" style="grid-column: span 2;"><div class="label">Cliente</div><div class="value">{{ despacho.cliente or '—' }}</div></div>
+        <div class="confirm-info-item" style="grid-column: span 2;"><div class="label">Destino</div><div class="value">{{ despacho.destino or '—' }}</div></div>
+      </div>
+    </div>
+
+    <form method="POST" id="confirmForm">
+      <input type="hidden" name="latitude" id="latInput">
+      <input type="hidden" name="longitude" id="lngInput">
+      <input type="hidden" name="assinatura" id="sigInput">
+      <input type="hidden" name="force_div" value="0">
+
+      <!-- GPS INDICATOR -->
+      <div id="gpsStatus" style="display:flex; align-items:center; gap:8px; padding:10px 14px; border:1px solid var(--border); border-radius:var(--radius); font-size:12.5px; font-weight:600; margin-bottom:14px; background:var(--gray-50); color:var(--text-muted);">
+        <i class="fas fa-spinner fa-spin" id="gpsIcon" style="color:var(--accent);"></i>
+        <span id="gpsText">Solicitando geolocalização (GPS)...</span>
+      </div>
+
+      <div class="form-group mb-2">
+        <label class="form-label" for="recebedor">Nome de quem recebeu <span class="req">*</span></label>
+        <input type="text" name="recebedor" id="recebedor" class="form-control" placeholder="Nome completo" required>
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="form-label" style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+          <span>Assinatura Digital <span class="req">*</span></span>
+          <button type="button" id="clearBtn" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:11px;">
+            <i class="fas fa-eraser"></i> Limpar
+          </button>
+        </label>
+        <div style="border: 1.5px dashed var(--border); border-radius: var(--radius); background: #fafafa; overflow: hidden; position: relative;">
+          <canvas id="sigCanvas" width="400" height="130" style="display: block; width: 100%; height: 130px; cursor: crosshair; touch-action: none;"></canvas>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block btn-lg" style="justify-content: center; height: 46px; font-size:14px; background:#10b981; border:none; box-shadow:0 2px 4px rgba(16,185,129,0.2);">
+        <i class="fas fa-circle-check"></i> Confirmar Recebimento
+      </button>
+    </form>
+    
+    <p style="text-align: center; font-size: 11px; color: var(--text-muted); margin-top: 12px; line-height: 1.4;">
+      Este comprovante é seguro. Registramos eletronicamente a geolocalização e imagem desenhada para segurança da entrega.
+    </p>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+  // LÓGICA DE ASSINATURA E GEOLOCALIZAÇÃO
+  const canvas = document.getElementById('sigCanvas');
+  const ctx = canvas?.getContext('2d');
+  const clearBtn = document.getElementById('clearBtn');
+  const sigInput = document.getElementById('sigInput');
+  const confirmForm = document.getElementById('confirmForm');
+  
+  let isDrawing = false;
+  let sigDrawn = false;
+
+  if (canvas && ctx) {
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+    }
+    
+    window.addEventListener('resize', resizeCanvas);
+    setTimeout(resizeCanvas, 200);
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+    }
+
+    function startDrawing(e) {
+      isDrawing = true;
+      const pos = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+      e.preventDefault();
+    }
+
+    function draw(e) {
+      if (!isDrawing) return;
+      const pos = getPos(e);
+      ctx.lineTo(pos.x, pos.y);
+      ctx.stroke();
+      sigDrawn = true;
+      e.preventDefault();
+    }
+
+    function stopDrawing() {
+      isDrawing = false;
+    }
+
+    canvas.addEventListener('mousedown', startDrawing);
+    canvas.addEventListener('mousemove', draw);
+    window.addEventListener('mouseup', stopDrawing);
+
+    canvas.addEventListener('touchstart', startDrawing);
+    canvas.addEventListener('touchmove', draw);
+    window.addEventListener('touchend', stopDrawing);
+
+    clearBtn.addEventListener('click', () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      sigDrawn = false;
+    });
+  }
+
+  // Lógica de GPS Assíncrono com feedback visual
+  let gpsResolved = false;
+
+  if (navigator.geolocation && confirmForm) {
+    const gpsStatus = document.getElementById('gpsStatus');
+    const gpsIcon = document.getElementById('gpsIcon');
+    const gpsText = document.getElementById('gpsText');
+    
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        gpsResolved = true;
+        const latInput = document.getElementById('latInput');
+        const lngInput = document.getElementById('lngInput');
+        if (latInput) latInput.value = pos.coords.latitude;
+        if (lngInput) lngInput.value = pos.coords.longitude;
+        
+        if (gpsStatus) {
+          gpsStatus.style.background = 'var(--success-bg)';
+          gpsStatus.style.borderColor = 'var(--success-border)';
+          gpsStatus.style.color = '#065f46';
+        }
+        if (gpsIcon) {
+          gpsIcon.className = 'fas fa-location-dot';
+          gpsIcon.style.color = 'var(--success)';
+        }
+        if (gpsText) {
+          gpsText.textContent = `Localização obtida: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+        }
+      },
+      (err) => {
+        gpsResolved = true;
+        console.warn("Falha de geolocalização:", err.message);
+        if (gpsStatus) {
+          gpsStatus.style.background = 'var(--warning-bg)';
+          gpsStatus.style.borderColor = 'var(--warning-border)';
+          gpsStatus.style.color = '#92400e';
+        }
+        if (gpsIcon) {
+          gpsIcon.className = 'fas fa-triangle-exclamation';
+          gpsIcon.style.color = 'var(--warning)';
+        }
+        if (gpsText) {
+          gpsText.textContent = "GPS indisponível (Permissão negada ou erro)";
+        }
+      },
+      { enableHighAccuracy: true, timeout: 6000 }
+    );
+  } else if (confirmForm) {
+    const gpsStatus = document.getElementById('gpsStatus');
+    const gpsIcon = document.getElementById('gpsIcon');
+    const gpsText = document.getElementById('gpsText');
+    if (gpsStatus) {
+      gpsStatus.style.background = 'var(--danger-bg)';
+      gpsStatus.style.borderColor = 'var(--danger-border)';
+      gpsStatus.style.color = '#991b1b';
+    }
+    if (gpsIcon) {
+      gpsIcon.className = 'fas fa-circle-xmark';
+      gpsIcon.style.color = 'var(--danger)';
+    }
+    if (gpsText) {
+      gpsText.textContent = "GPS indisponível (HTTP inseguro ou bloqueado)";
+    }
+  }
+
+  // Interceptar envio para aguardar o GPS resolver
+  if (confirmForm) {
+    confirmForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      if (!sigDrawn) {
+        alert("Por favor, forneça sua assinatura desenhando no quadro antes de confirmar.");
+        return;
+      }
+      
+      const submitBtn = confirmForm.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Obtendo localização...';
+      }
+
+      // Aguarda até 3 segundos se o GPS ainda estiver consultando
+      if (!gpsResolved && navigator.geolocation) {
+        let waitTime = 0;
+        while (!gpsResolved && waitTime < 3000) {
+          await new Promise(r => setTimeout(r, 200));
+          waitTime += 200;
+        }
+      }
+
+      sigInput.value = canvas.toDataURL("image/png");
+      if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Salvando entrega...';
+      confirmForm.submit();
+    });
+  }
+</script>
+
+{% if sucesso and despacho.entrega_latitude and despacho.entrega_longitude %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const lat = {{ despacho.entrega_latitude }};
+    const lng = {{ despacho.entrega_longitude }};
+    const map = L.map('receiptMap', { zoomControl: false }).setView([lat, lng], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+    const marker = L.marker([lat, lng]).addTo(map);
+    marker.bindPopup("<b>Entrega Confirmada</b>").openPopup();
+  });
+</script>
+{% endif %}
+</body>
+</html>

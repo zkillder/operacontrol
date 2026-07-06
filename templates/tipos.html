@@ -1,0 +1,824 @@
+{% extends "base.html" %} {% block title %}Tipos de Movimentação{% endblock %}
+{% block page_title %}Tipos de Movimentação{% endblock %} {% block content %}
+
+<div
+  style="
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  "
+>
+  <div>
+    <h2 style="font-size: 18px; font-weight: 700">Tipos de Movimentação</h2>
+    <p style="font-size: 13px; color: #64748b">
+      {{ tipos|length }} tipo(s) cadastrado(s)
+    </p>
+  </div>
+  <button class="btn btn-primary" onclick="abrirNovo()">
+    <i class="fas fa-plus"></i> Novo Tipo
+  </button>
+</div>
+
+<div class="card">
+  <div style="overflow-x: auto">
+    <table style="width: 100%; border-collapse: collapse; font-size: 13px">
+      <thead>
+        <tr style="background: #f8fafc">
+          <th
+            style="
+              padding: 10px 16px;
+              text-align: left;
+              font-size: 11px;
+              font-weight: 700;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+              color: #64748b;
+              border-bottom: 1px solid #e2e8f0;
+            "
+          >
+            Nome
+          </th>
+          <th
+            style="
+              padding: 10px 16px;
+              text-align: left;
+              font-size: 11px;
+              font-weight: 700;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+              color: #64748b;
+              border-bottom: 1px solid #e2e8f0;
+            "
+          >
+            Código
+          </th>
+          <th
+            style="
+              padding: 10px 16px;
+              text-align: center;
+              font-size: 11px;
+              font-weight: 700;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+              color: #64748b;
+              border-bottom: 1px solid #e2e8f0;
+            "
+          >
+            Cor
+          </th>
+          <th
+            style="
+              padding: 10px 16px;
+              text-align: center;
+              font-size: 11px;
+              font-weight: 700;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+              color: #64748b;
+              border-bottom: 1px solid #e2e8f0;
+            "
+          >
+            Estoque
+          </th>
+          <th
+            style="
+              padding: 10px 16px;
+              text-align: center;
+              font-size: 11px;
+              font-weight: 700;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+              color: #64748b;
+              border-bottom: 1px solid #e2e8f0;
+            "
+          >
+            Financeiro
+          </th>
+          <th
+            style="
+              padding: 10px 16px;
+              text-align: center;
+              font-size: 11px;
+              font-weight: 700;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+              color: #64748b;
+              border-bottom: 1px solid #e2e8f0;
+            "
+          >
+            Saída
+          </th>
+          <th
+            style="
+              padding: 10px 16px;
+              text-align: center;
+              font-size: 11px;
+              font-weight: 700;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+              color: #64748b;
+              border-bottom: 1px solid #e2e8f0;
+            "
+          >
+            Ativo
+          </th>
+          <th style="padding: 10px 16px; border-bottom: 1px solid #e2e8f0"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tipos %}
+        <tr style="border-bottom: 1px solid #f1f5f9">
+          <td style="padding: 12px 16px">
+            <div style="display: flex; align-items: center; gap: 8px">
+              <i
+                class="fas {{ t.icone or 'fa-box' }}"
+                style="color:{{ t.cor or '#94a3b8' }};width:14px;text-align:center;"
+              ></i>
+              <b>{{ t.nome }}</b>
+            </div>
+            {% if t.descricao %}
+            <div
+              style="
+                font-size: 11px;
+                color: #94a3b8;
+                margin-top: 2px;
+                padding-left: 22px;
+              "
+            >
+              {{ t.descricao }}
+            </div>
+            {% endif %}
+          </td>
+          <td style="padding: 12px 16px">
+            <code
+              style="
+                font-size: 11px;
+                background: #f1f5f9;
+                padding: 2px 6px;
+                border-radius: 4px;
+              "
+              >{{ t.codigo }}</code
+            >
+          </td>
+          <td style="padding: 12px 16px; text-align: center">
+            <div
+              style="width:24px;height:24px;border-radius:6px;background:{{ t.cor or '#94a3b8' }};margin:0 auto;border:2px solid rgba(0,0,0,.1);"
+            ></div>
+          </td>
+          <td style="padding: 12px 16px; text-align: center">
+            {% if t.afeta_estoque %}<i
+              class="fas fa-check"
+              style="color: #10b981"
+            ></i
+            >{% else %}<i class="fas fa-xmark" style="color: #cbd5e1"></i>{%
+            endif %}
+          </td>
+          <td style="padding: 12px 16px; text-align: center">
+            {% if t.afeta_financeiro %}<i
+              class="fas fa-check"
+              style="color: #10b981"
+            ></i
+            >{% else %}<i class="fas fa-xmark" style="color: #cbd5e1"></i>{%
+            endif %}
+          </td>
+          <td style="padding: 12px 16px; text-align: center">
+            {% if t.eh_saida %}<i
+              class="fas fa-arrow-up"
+              style="color: #ef4444"
+            ></i
+            >{% else %}<i class="fas fa-arrow-down" style="color: #10b981"></i
+            >{% endif %}
+          </td>
+          <td style="padding: 12px 16px; text-align: center">
+            {% if t.ativo %}<span
+              style="font-size: 11px; font-weight: 600; color: #10b981"
+              >Sim</span
+            >
+            {% else %}<span
+              style="font-size: 11px; font-weight: 600; color: #ef4444"
+              >Não</span
+            >{% endif %}
+          </td>
+          <td style="padding: 12px 16px">
+            <button
+              onclick="abrirEditar({{ t.id }}, '{{ t.nome }}', '{{ t.codigo }}', '{{ t.descricao or '' }}', '{{ t.icone or 'fa-box' }}', '{{ t.cor or '#2563eb' }}', {{ t.afeta_estoque|lower }}, {{ t.afeta_financeiro|lower }}, {{ t.eh_saida|lower }}, {{ t.requer_aprovacao|lower }}, {{ t.ativo|lower }})"
+              style="
+                background: #eff6ff;
+                color: #2563eb;
+                border: 1px solid #bfdbfe;
+                border-radius: 6px;
+                padding: 5px 10px;
+                font-size: 12px;
+                cursor: pointer;
+                font-weight: 600;
+              "
+            >
+              <i class="fas fa-pen"></i> Editar
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MODAL NOVO -->
+<div
+  id="modalNovo"
+  style="
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+  "
+>
+  <div
+    style="
+      background: white;
+      border-radius: 14px;
+      padding: 28px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      margin: 16px;
+    "
+  >
+    <div
+      style="
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+      "
+    >
+      <h3 style="font-size: 16px; font-weight: 700">Novo Tipo</h3>
+      <button
+        onclick="fecharModal('modalNovo')"
+        style="
+          background: none;
+          border: none;
+          font-size: 22px;
+          cursor: pointer;
+          color: #94a3b8;
+          line-height: 1;
+        "
+      >
+        ×
+      </button>
+    </div>
+    <form method="POST" action="{{ url_for('novo_tipo') }}">
+      <div
+        style="
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 12px;
+          margin-bottom: 12px;
+        "
+      >
+        <div>
+          <label
+            style="
+              font-size: 12px;
+              font-weight: 600;
+              color: #64748b;
+              display: block;
+              margin-bottom: 4px;
+            "
+            >Nome *</label
+          >
+          <input
+            type="text"
+            name="nome"
+            style="
+              width: 100%;
+              padding: 8px 10px;
+              border: 1.5px solid #e2e8f0;
+              border-radius: 7px;
+              font-size: 13px;
+            "
+            required
+          />
+        </div>
+        <div>
+          <label
+            style="
+              font-size: 12px;
+              font-weight: 600;
+              color: #64748b;
+              display: block;
+              margin-bottom: 4px;
+            "
+            >Código *</label
+          >
+          <input
+            type="text"
+            name="codigo"
+            placeholder="EX: VENDA_BALCAO"
+            style="
+              width: 100%;
+              padding: 8px 10px;
+              border: 1.5px solid #e2e8f0;
+              border-radius: 7px;
+              font-size: 13px;
+            "
+            required
+          />
+        </div>
+      </div>
+      <div style="margin-bottom: 12px">
+        <label
+          style="
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            display: block;
+            margin-bottom: 4px;
+          "
+          >Descrição</label
+        >
+        <input
+          type="text"
+          name="descricao"
+          style="
+            width: 100%;
+            padding: 8px 10px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 7px;
+            font-size: 13px;
+          "
+        />
+      </div>
+      <div
+        style="
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 12px;
+          margin-bottom: 16px;
+        "
+      >
+        <div>
+          <label
+            style="
+              font-size: 12px;
+              font-weight: 600;
+              color: #64748b;
+              display: block;
+              margin-bottom: 4px;
+            "
+            >Ícone FontAwesome</label
+          >
+          <input
+            type="text"
+            name="icone"
+            value="fa-box"
+            placeholder="fa-truck"
+            style="
+              width: 100%;
+              padding: 8px 10px;
+              border: 1.5px solid #e2e8f0;
+              border-radius: 7px;
+              font-size: 13px;
+            "
+          />
+        </div>
+        <div>
+          <label
+            style="
+              font-size: 12px;
+              font-weight: 600;
+              color: #64748b;
+              display: block;
+              margin-bottom: 4px;
+            "
+            >Cor</label
+          >
+          <input
+            type="color"
+            name="cor"
+            value="#2563eb"
+            style="
+              width: 100%;
+              height: 36px;
+              padding: 2px 4px;
+              border: 1.5px solid #e2e8f0;
+              border-radius: 7px;
+              cursor: pointer;
+            "
+          />
+        </div>
+      </div>
+      <div
+        style="
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 10px;
+          margin-bottom: 20px;
+        "
+      >
+        <label
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+          "
+          ><input type="checkbox" name="afeta_estoque" checked /> Afeta
+          estoque</label
+        >
+        <label
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+          "
+          ><input type="checkbox" name="afeta_financeiro" checked /> Conta
+          financeiro</label
+        >
+        <label
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+          "
+          ><input type="checkbox" name="eh_saida" checked /> É saída</label
+        >
+        <label
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+          "
+          ><input type="checkbox" name="requer_aprovacao" /> Requer
+          aprovação</label
+        >
+      </div>
+      <div style="display: flex; gap: 8px; justify-content: flex-end">
+        <button
+          type="button"
+          onclick="fecharModal('modalNovo')"
+          style="
+            padding: 8px 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 7px;
+            background: white;
+            cursor: pointer;
+            font-size: 13px;
+          "
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          style="
+            padding: 8px 16px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+          "
+        >
+          Criar
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL EDITAR -->
+<div
+  id="modalEditar"
+  style="
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+  "
+>
+  <div
+    style="
+      background: white;
+      border-radius: 14px;
+      padding: 28px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      margin: 16px;
+    "
+  >
+    <div
+      style="
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+      "
+    >
+      <h3 style="font-size: 16px; font-weight: 700">Editar Tipo</h3>
+      <button
+        onclick="fecharModal('modalEditar')"
+        style="
+          background: none;
+          border: none;
+          font-size: 22px;
+          cursor: pointer;
+          color: #94a3b8;
+          line-height: 1;
+        "
+      >
+        ×
+      </button>
+    </div>
+    <form id="formEditar" method="POST">
+      <div style="margin-bottom: 12px">
+        <label
+          style="
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            display: block;
+            margin-bottom: 4px;
+          "
+          >Nome *</label
+        >
+        <input
+          type="text"
+          id="eNome"
+          name="nome"
+          style="
+            width: 100%;
+            padding: 8px 10px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 7px;
+            font-size: 13px;
+          "
+          required
+        />
+      </div>
+      <div style="margin-bottom: 12px">
+        <label
+          style="
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            display: block;
+            margin-bottom: 4px;
+          "
+          >Código</label
+        >
+        <input
+          type="text"
+          id="eCodigo"
+          style="
+            width: 100%;
+            padding: 8px 10px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 7px;
+            font-size: 13px;
+            background: #f8fafc;
+          "
+          disabled
+        />
+      </div>
+      <div style="margin-bottom: 12px">
+        <label
+          style="
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            display: block;
+            margin-bottom: 4px;
+          "
+          >Descrição</label
+        >
+        <input
+          type="text"
+          id="eDesc"
+          name="descricao"
+          style="
+            width: 100%;
+            padding: 8px 10px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 7px;
+            font-size: 13px;
+          "
+        />
+      </div>
+      <div
+        style="
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 12px;
+          margin-bottom: 16px;
+        "
+      >
+        <div>
+          <label
+            style="
+              font-size: 12px;
+              font-weight: 600;
+              color: #64748b;
+              display: block;
+              margin-bottom: 4px;
+            "
+            >Ícone</label
+          >
+          <input
+            type="text"
+            id="eIcone"
+            name="icone"
+            style="
+              width: 100%;
+              padding: 8px 10px;
+              border: 1.5px solid #e2e8f0;
+              border-radius: 7px;
+              font-size: 13px;
+            "
+          />
+        </div>
+        <div>
+          <label
+            style="
+              font-size: 12px;
+              font-weight: 600;
+              color: #64748b;
+              display: block;
+              margin-bottom: 4px;
+            "
+            >Cor</label
+          >
+          <input
+            type="color"
+            id="eCor"
+            name="cor"
+            style="
+              width: 100%;
+              height: 36px;
+              padding: 2px 4px;
+              border: 1.5px solid #e2e8f0;
+              border-radius: 7px;
+              cursor: pointer;
+            "
+          />
+        </div>
+      </div>
+      <div
+        style="
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 10px;
+          margin-bottom: 20px;
+        "
+      >
+        <label
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+          "
+          ><input type="checkbox" id="eEstoque" name="afeta_estoque" /> Afeta
+          estoque</label
+        >
+        <label
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+          "
+          ><input type="checkbox" id="eFinanceiro" name="afeta_financeiro" />
+          Conta financeiro</label
+        >
+        <label
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+          "
+          ><input type="checkbox" id="eSaida" name="eh_saida" /> É saída</label
+        >
+        <label
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+          "
+          ><input type="checkbox" id="eAprov" name="requer_aprovacao" /> Requer
+          aprovação</label
+        >
+        <label
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+          "
+          ><input type="checkbox" id="eAtivo" name="ativo" /> Ativo</label
+        >
+      </div>
+      <div style="display: flex; gap: 8px; justify-content: flex-end">
+        <button
+          type="button"
+          onclick="fecharModal('modalEditar')"
+          style="
+            padding: 8px 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 7px;
+            background: white;
+            cursor: pointer;
+            font-size: 13px;
+          "
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          style="
+            padding: 8px 16px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+          "
+        >
+          Salvar
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function abrirNovo() {
+    document.getElementById("modalNovo").style.display = "flex";
+  }
+
+  function fecharModal(id) {
+    document.getElementById(id).style.display = "none";
+  }
+
+  function abrirEditar(
+    id,
+    nome,
+    codigo,
+    desc,
+    icone,
+    cor,
+    estoque,
+    financeiro,
+    saida,
+    aprov,
+    ativo,
+  ) {
+    document.getElementById("formEditar").action = "/tipos/editar/" + id;
+    document.getElementById("eNome").value = nome;
+    document.getElementById("eCodigo").value = codigo;
+    document.getElementById("eDesc").value = desc;
+    document.getElementById("eIcone").value = icone;
+    document.getElementById("eCor").value = cor;
+    document.getElementById("eEstoque").checked = estoque;
+    document.getElementById("eFinanceiro").checked = financeiro;
+    document.getElementById("eSaida").checked = saida;
+    document.getElementById("eAprov").checked = aprov;
+    document.getElementById("eAtivo").checked = ativo;
+    document.getElementById("modalEditar").style.display = "flex";
+  }
+
+  // Fechar clicando fora
+  ["modalNovo", "modalEditar"].forEach((id) => {
+    document.getElementById(id).addEventListener("click", function (e) {
+      if (e.target === this) fecharModal(id);
+    });
+  });
+</script>
+{% endblock %}

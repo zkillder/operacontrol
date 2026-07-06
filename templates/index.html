@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — OperaControl{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block head %}
+<style>
+.fat-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:20px; }
+.fat-card { background:var(--surface); border-radius:var(--radius); padding:18px 20px; border:1px solid var(--border); border-top:3px solid var(--accent-color,var(--accent)); }
+.fat-card-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:var(--text-muted); margin-bottom:6px; }
+.fat-card-value { font-size:22px; font-weight:800; color:var(--text); font-family:'Inter',sans-serif; }
+.fat-card-sub { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.tipo-row { display:flex; align-items:center; gap:10px; padding:9px 16px; border-bottom:1px solid var(--border); }
+.tipo-row:last-child { border-bottom:none; }
+.tipo-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+@media(max-width:640px){ .fat-cards{grid-template-columns:1fr 1fr;} }
+</style>
+{% endblock %}
+{% block content %}
+
+{% if (session.perm_financeiro or session.is_admin) and stats %}
+<div class="page-header" style="margin-bottom: 20px;">
+  <div class="page-header-left">
+    <h2>Painel Geral</h2>
+    <p class="page-area-description">Cockpit de indicadores de faturamento diário, progresso de conferências ativas e monitoramento de estoque crítico.</p>
+  </div>
+  <div class="page-header-actions">
+    <a href="{{ url_for('cadastrar') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Nova Movimentação</a>
+  </div>
+</div>
+
+<!-- CARDS STATUS -->
+<div class="stats-grid" style="margin-bottom:16px;">
+  <div class="stat-card"><div class="stat-icon" style="background:var(--gray-100); color:var(--text-sub);"><i class="fas fa-calendar-day"></i></div><div><div class="stat-value">{{ stats.hoje }}</div><div class="stat-label">Hoje</div></div></div>
+  <div class="stat-card"><div class="stat-icon" style="background:var(--gray-100); color:var(--text-sub);"><i class="fas fa-box-open"></i></div><div><div class="stat-value">{{ stats.aberto }}</div><div class="stat-label">Em aberto</div></div></div>
+  <div class="stat-card"><div class="stat-icon" style="background:var(--gray-100); color:var(--text-sub);"><i class="fas fa-magnifying-glass"></i></div><div><div class="stat-value">{{ stats.conferencia }}</div><div class="stat-label">Conferência</div></div></div>
+  <div class="stat-card"><div class="stat-icon" style="background:var(--gray-100); color:var(--text-sub);"><i class="fas fa-check-double"></i></div><div><div class="stat-value">{{ stats.finalizado }}</div><div class="stat-label">Finalizados</div></div></div>
+</div>
+
+<!-- CARDS FINANCEIROS -->
+<div class="fat-cards">
+  <div class="fat-card" style="--accent-color:var(--accent);">
+    <div class="fat-card-label">💰 Hoje</div>
+    <div class="fat-card-value">R$ {{ "{:,.2f}".format(stats.fat_hoje).replace(',', 'X').replace('.', ',').replace('X', '.') }}</div>
+    <div class="fat-card-sub">Faturamento do dia</div>
+  </div>
+  <div class="fat-card" style="--accent-color:var(--success);">
+    <div class="fat-card-label">📅 Mês atual</div>
+    <div class="fat-card-value">R$ {{ "{:,.2f}".format(stats.fat_mes).replace(',', 'X').replace('.', ',').replace('X', '.') }}</div>
+    <div class="fat-card-sub">Faturamento do mês</div>
+  </div>
+  <div class="fat-card" style="--accent-color:#8b5cf6;">
+    <div class="fat-card-label">📆 Ano</div>
+    <div class="fat-card-value">R$ {{ "{:,.2f}".format(stats.fat_ano).replace(',', 'X').replace('.', ',').replace('X', '.') }}</div>
+    <div class="fat-card-sub">Faturamento do ano</div>
+  </div>
+</div>
+
+<!-- GRÁFICO 7 DIAS -->
+{% if chart_7d %}
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+    <span class="card-title"><i class="fas fa-chart-bar icon-accent"></i>Últimos 7 dias</span>
+    <a href="{{ url_for('financeiro') }}" class="btn btn-sm btn-outline-primary">Ver completo →</a>
+  </div>
+  <div class="card-body" style="padding:16px 20px;">
+    <canvas id="chart7d" height="90"></canvas>
+  </div>
+</div>
+{% endif %}
+
+<!-- ALERTAS ESTOQUE CRÍTICO -->
+{% if alertas %}
+<div class="card card-danger-left" style="margin-bottom:20px;">
+  <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+    <span class="card-title"><i class="fas fa-triangle-exclamation" style="margin-right:6px;"></i>Estoque Crítico</span>
+    <a href="{{ url_for('listar_produtos') }}" class="btn btn-sm btn-outline-danger">Ver produtos</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>Produto</th><th>Código</th><th>Atual</th><th>Mínimo</th></tr></thead>
+      <tbody>
+        {% for p in alertas %}
+        <tr><td>{{ p.descricao }}</td><td><code>{{ p.codigo_produto }}</code></td>
+          <td class="text-danger font-bold">{{ p.estoque_atual }}</td>
+          <td>{{ p.estoque_minimo }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="chart-grid-1-1">
+  <!-- POR TIPO NO MÊS -->
+  {% if fin_mes %}
+  <div class="card">
+    <div class="card-header"><span class="card-title"><i class="fas fa-layer-group icon-accent"></i>Por Tipo — Mês</span></div>
+    <div>
+      {% for t in fin_mes %}
+      <div class="tipo-row">
+        <div class="tipo-dot" style="background:{{ t.cor or 'var(--gray-400)' }};"></div>
+        <div style="flex:1;">
+          <span style="font-size:13px;font-weight:600;">{{ t.nome }}</span>
+          <span class="text-muted" style="font-size:11px;margin-left:6px;">{{ t.qtd }}x</span>
+        </div>
+        <span class="activity-value">R$ {{ "{:,.2f}".format(t.total|float).replace(',', 'X').replace('.', ',').replace('X', '.') }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- RECENTES -->
+  <div class="card">
+    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+      <span class="card-title"><i class="fas fa-clock-rotate-left icon-accent"></i>Últimas</span>
+      <a href="{{ url_for('listar') }}" class="btn btn-sm btn-outline-primary">Ver todas →</a>
+    </div>
+    <div>
+      {% for m in recentes[:6] %}
+      <div class="activity-row">
+        <i class="fas {{ m.icone or 'fa-box' }}" style="color:{{ m.cor or 'var(--accent)' }};width:14px;text-align:center;"></i>
+        <div style="flex:1;min-width:0;">
+          <div class="activity-name">{{ m.cliente or m.numero_doc or '—' }}</div>
+          <div class="activity-meta">{{ m.tipo_nome }} · {{ m.data }}</div>
+        </div>
+        <span class="status-badge status-{{ m.status|lower|replace(' ','-') }}">{{ m.status }}</span>
+      </div>
+      {% else %}
+      <div class="empty-text"><i class="fas fa-inbox" style="font-size:24px;"></i><p style="margin-top:8px;">Nenhuma movimentação</p></div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% else %}
+<!-- CONSULTOR VIEW -->
+<div class="page-header" style="margin-bottom:20px;">
+  <div class="page-header-left">
+    <h2>Olá, {{ session.consultor }}!</h2>
+    <p class="page-area-description">Acompanhamento de suas movimentações e despachos recentes de estoque.</p>
+  </div>
+  <div class="page-header-actions">
+    <a href="{{ url_for('cadastrar') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Nova Movimentação</a>
+  </div>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>#</th><th>Tipo</th><th>Cliente</th><th>Data</th><th>Valor</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for m in recentes %}
+        <tr>
+          <td><b>#{{ m.id }}</b></td>
+          <td><i class="fas {{ m.icone or 'fa-box' }}" style="color:{{ m.cor or 'var(--accent)' }};margin-right:5px;"></i>{{ m.tipo_nome }}</td>
+          <td>{{ m.cliente or '—' }}</td>
+          <td>{{ m.data }}</td>
+          <td>R$ {{ "{:,.2f}".format(m.valor_final|float).replace(',', 'X').replace('.', ',').replace('X', '.') }}</td>
+          <td><span class="status-badge status-{{ m.status|lower|replace(' ','-') }}">{{ m.status }}</span></td>
+          <td><a href="{{ url_for('conferencia', despacho_id=m.id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="empty-text">Nenhuma movimentação</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if chart_7d %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const d7 = {{ chart_7d | tojson }};
+const gridColor = getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#e5e7eb';
+new Chart(document.getElementById('chart7d').getContext('2d'), {
+  data: {
+    labels: d7.map(r => r.dia),
+    datasets: [
+      { type:'bar', label:'Faturamento (R$)', data: d7.map(r => r.fat),
+        backgroundColor:'rgba(37,99,235,.15)', borderColor:'rgba(37,99,235,.5)',
+        borderWidth:1, borderRadius:4, yAxisID:'y' },
+      { type:'line', label:'Movimentações', data: d7.map(r => r.qtd),
+        borderColor:'#10b981', backgroundColor:'rgba(16,185,129,.07)',
+        tension:0.4, pointRadius:4, fill:true, yAxisID:'y1' }
+    ]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ position:'bottom', labels:{ font:{family:'Inter'}, boxWidth:12 } } },
+    scales:{
+      y:{ position:'left', ticks:{ callback: v=>'R$'+Number(v).toLocaleString('pt-BR'), font:{size:10} }, grid:{color:gridColor} },
+      y1:{ position:'right', ticks:{font:{size:10}}, grid:{display:false} },
+      x:{ ticks:{font:{size:10}}, grid:{display:false} }
+    }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Notificações{% endblock %}
+{% block page_title %}Notificações{% endblock %}
+{% block content %}
+<div class="card">
+  {% if notifs %}
+    {% for n in notifs %}
+    <div style="display:flex;align-items:flex-start;gap:12px;padding:14px 20px;border-bottom:1px solid #f1f5f9;{% if not n.lida %}background:#eff6ff;{% endif %}">
+      <div style="width:8px;height:8px;border-radius:50%;background:{% if not n.lida %}#2563eb{% else %}#e2e8f0{% endif %};flex-shrink:0;margin-top:6px;"></div>
+      <div style="flex:1;">
+        <div style="font-size:13.5px;color:#1e293b;">{{ n.mensagem }}</div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:3px;">{{ n.criado_em.strftime('%d/%m/%Y %H:%M') if n.criado_em else '' }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div style="text-align:center;padding:64px 32px;color:#94a3b8;">
+      <i class="fas fa-bell" style="font-size:32px;margin-bottom:12px;"></i>
+      <p style="font-size:14px;">Nenhuma notificação</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

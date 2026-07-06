@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}QR Code — #{{ despacho_id }}{% endblock %}
+{% block page_title %}QR Code — Despacho #{{ despacho_id }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>QR Code — Despacho <span style="color:var(--brand);">#{{ despacho_id }}</span></h2>
+    <p>Escaneie para confirmar o recebimento da mercadoria</p>
+  </div>
+  <a href="{{ url_for('listar') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Voltar</a>
+</div>
+
+<div class="grid-2" style="max-width:860px;">
+  <div class="card">
+    <div class="card-body" style="padding:0;">
+      <div class="qr-container">
+        <div class="qr-image">
+          <img id="qrImg" src="data:image/png;base64,{{ qr_b64 }}" alt="QR Code #{{ despacho_id }}" style="max-width:220px;">
+        </div>
+        <p class="text-muted text-sm text-center">Cole na caixa para confirmação de entrega</p>
+        <div class="qr-actions">
+          <a href="{{ url_for('download_qrcode', id=despacho_id) }}" class="btn btn-primary">
+            <i class="fas fa-download"></i> Baixar PNG
+          </a>
+          <button onclick="printQR()" class="btn btn-outline">
+            <i class="fas fa-print"></i> Imprimir
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title"><i class="fas fa-circle-info"></i> Informações</span></div>
+    <div class="card-body" id="qrInfo">
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        {% for label, val in [('Nota Fiscal', nota_fiscal), ('Cliente', cliente), ('ID do Despacho', '#'+despacho_id|string)] %}
+        <div>
+          <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:3px;">{{ label }}</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text);">{{ val }}</div>
+        </div>
+        {% endfor %}
+        <div>
+          <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:3px;">Link de Teste (Navegador)</div>
+          <div style="font-size:13.5px;font-weight:700;">
+            <a href="{{ url_for('confirmar_recebimento', token=despacho.qr_token) }}" target="_blank" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;color:var(--brand);">
+              <i class="fas fa-arrow-up-right-from-square"></i> Abrir tela de confirmação
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="alert alert-info" style="font-size:12.5px;">
+        <i class="fas fa-info-circle"></i>
+        O cliente escaneia este QR Code na entrega para confirmar o recebimento automaticamente.
+      </div>
+      <a href="{{ url_for('cadastrar') }}" class="btn btn-success btn-block mt-2">
+        <i class="fas fa-plus"></i> Novo Despacho
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

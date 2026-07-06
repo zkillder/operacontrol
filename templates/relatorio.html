@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Relatório — OperaControl{% endblock %}
+{% block page_title %}Relatório de Despachos{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Relatório de Despachos</h2>
+    <p>Consulte e exporte despachos por data</p>
+  </div>
+  <a href="{{ url_for('relatorio_pdf') }}?data={{ data_rel }}" class="btn btn-danger">
+    <i class="fas fa-file-pdf"></i> Exportar PDF
+  </a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body" style="padding:16px 22px;">
+    <form method="GET" class="flex gap-3 items-center flex-wrap">
+      <div class="form-group" style="flex:1;min-width:200px;">
+        <label class="form-label">Data do Relatório</label>
+        <input type="date" name="data" class="form-control" value="{{ data_rel }}">
+      </div>
+      <div style="padding-top:20px;">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Consultar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if despachos %}
+{% set total      = despachos|length %}
+{% set entregues  = despachos|selectattr('status','equalto','Entregue')|list|length %}
+{% set despachados= despachos|selectattr('status','equalto','Despachado')|list|length %}
+{% set conferidos = despachos|selectattr('status','equalto','Conferido')|list|length %}
+{% set total_vol  = despachos|sum(attribute='valor_final') %}
+
+<div class="stats-grid mb-3" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));">
+  <div class="stat-card"><div class="stat-icon blue"><i class="fas fa-boxes-stacked"></i></div>
+    <div><div class="stat-value">{{ total }}</div><div class="stat-label">Despachos</div></div></div>
+  <div class="stat-card"><div class="stat-icon blue"><i class="fas fa-cubes"></i></div>
+    <div><div class="stat-value">R$ {{ "{:,.2f}".format(total_vol|float).replace(',', 'X').replace('.', ',').replace('X', '.') }}</div><div class="stat-label">Faturamento</div></div></div>
+  <div class="stat-card"><div class="stat-icon green"><i class="fas fa-check-double"></i></div>
+    <div><div class="stat-value">{{ conferidos }}</div><div class="stat-label">Conferidos</div></div></div>
+  <div class="stat-card"><div class="stat-icon purple"><i class="fas fa-truck"></i></div>
+    <div><div class="stat-value">{{ despachados }}</div><div class="stat-label">Despachados</div></div></div>
+  <div class="stat-card"><div class="stat-icon teal"><i class="fas fa-circle-check"></i></div>
+    <div><div class="stat-value">{{ entregues }}</div><div class="stat-label">Entregues</div></div></div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title"><i class="fas fa-calendar-day"></i> Despachos de {{ data_rel }}</span>
+    <a href="{{ url_for('relatorio_pdf') }}?data={{ data_rel }}" class="btn btn-sm btn-danger">
+      <i class="fas fa-file-pdf"></i> PDF
+    </a>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead><tr>
+        <th>#</th><th>Nota Fiscal</th><th>Cliente</th><th>Consultor</th>
+        <th>Destino</th><th>Vol.</th><th>Status</th><th>Confirmação</th>
+      </tr></thead>
+      <tbody>
+        {% for d in despachos %}
+        <tr class="row-{{ d.status|lower|replace(' ','-') }}">
+          <td data-label="#"><strong>#{{ d.id }}</strong></td>
+          <td data-label="NF"><span class="font-mono">{{ d.numero_doc or "—" }}</span></td>
+          <td data-label="Cliente">{{ d.cliente }}</td>
+          <td data-label="Consultor">{{ d.consultor }}</td>
+          <td data-label="Destino">{{ d.destino }}</td>
+          <td data-label="Valor">R$ {{ "{:,.2f}".format(d.valor_final|float).replace(',', 'X').replace('.', ',').replace('X', '.') }}</td>
+          <td data-label="Status"><span class="badge badge-{{ d.status|lower }}">{{ d.status }}</span></td>
+          <td data-label="Confirmação" class="text-sm text-muted">{{ d.data_confirmacao or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card"><div class="card-body">
+  <div class="empty-state">
+    <div class="empty-state-icon"><i class="fas fa-calendar-xmark"></i></div>
+    <h3>Nenhum despacho nesta data</h3>
+    <p>Selecione outra data ou cadastre novos despachos.</p>
+  </div>
+</div></div>
+{% endif %}
+{% endblock %}

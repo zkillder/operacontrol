@@ -1,0 +1,555 @@
+{% extends "base.html" %}
+{% block title %}Configurações — OperaControl{% endblock %}
+{% block page_title %}Configurações{% endblock %}
+
+{% block head %}
+<style>
+  .config-layout { display: grid; grid-template-columns: 200px 1fr; gap: 28px; margin-top: 16px; }
+  .config-menu { display: flex; flex-direction: column; gap: 4px; }
+  .config-menu-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    font-size: 13.5px; font-weight: 600; color: var(--text-sub);
+    border-radius: var(--radius); border: none; background: transparent;
+    cursor: pointer; text-align: left; transition: all var(--transition);
+  }
+  .config-menu-item:hover { background: var(--gray-100); color: var(--text); }
+  .config-menu-item.active { background: var(--gray-100); color: var(--text); border-left: 3px solid var(--accent); border-radius: 0 var(--radius) var(--radius) 0; padding-left: 11px; }
+  .config-pane { display: none; }
+  .config-pane.active { display: block; }
+  .config-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 20px; box-shadow: var(--shadow-sm); }
+  .config-card-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .config-card-title i { color: var(--text-muted); }
+  
+  /* Minimalist modals */
+  .min-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:999; align-items:center; justify-content:center; }
+  .min-modal-content { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:24px; width:100%; max-width:480px; box-shadow:var(--shadow-xl); }
+  .min-modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .min-modal-header h3 { font-size:15px; font-weight:700; color:var(--text); margin:0; }
+  .min-modal-close { background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted); }
+  .min-modal-close:hover { color:var(--text); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header" style="margin-bottom: 20px;">
+  <div class="page-header-left">
+    <h2>Painel Administrativo</h2>
+    <p class="page-area-description">Configurações globais de usuários, tipos de operação, importação e dados cadastrais da empresa.</p>
+  </div>
+</div>
+
+<div class="config-layout">
+  <!-- Sub-menu lateral de abas -->
+  <aside class="config-menu">
+    <button class="config-menu-item {% if tab == 'geral' %}active{% endif %}" onclick="showTab('geral')">
+      <i class="fas fa-building"></i> Empresa
+    </button>
+    <button class="config-menu-item {% if tab == 'consultores' %}active{% endif %}" onclick="showTab('consultores')">
+      <i class="fas fa-users"></i> Equipe
+    </button>
+    <button class="config-menu-item {% if tab == 'tipos' %}active{% endif %}" onclick="showTab('tipos')">
+      <i class="fas fa-sliders"></i> Tipos de Mov.
+    </button>
+    <button class="config-menu-item {% if tab == 'excel' %}active{% endif %}" onclick="showTab('excel')">
+      <i class="fas fa-file-excel"></i> Importar Excel
+    </button>
+  </aside>
+
+  <!-- Painéis -->
+  <div class="config-content">
+    
+    <!-- ABA: EMPRESA -->
+    <div id="pane-geral" class="config-pane {% if tab == 'geral' %}active{% endif %}">
+      <div class="config-card">
+        <div class="config-card-title"><i class="fas fa-building"></i> Dados Cadastrais</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Nome da Empresa</label>
+            <input type="text" class="form-control" value="{{ empresa.nome }}" disabled>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Identificador (Slug)</label>
+            <input type="text" class="form-control font-mono" value="{{ empresa.slug }}" disabled>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Plano de Uso</label>
+            <input type="text" class="form-control" value="{{ empresa.plano | upper }}" style="font-weight:700; color:var(--accent);" disabled>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA: CONSULTORES -->
+    <div id="pane-consultores" class="config-pane {% if tab == 'consultores' %}active{% endif %}">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <span style="font-size:13.5px; font-weight:700; color:var(--text);">Gerenciamento de Equipe</span>
+        <button class="btn btn-primary btn-sm" onclick="openModal('modalConsultor')">
+          <i class="fas fa-plus"></i> Adicionar Membro
+        </button>
+      </div>
+      
+      <div class="card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>E-mail</th>
+                <th>Cargo / Função</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in consultores %}
+              <tr>
+                <td><b>{{ c.nome }}</b></td>
+                <td>{{ c.email or '—' }}</td>
+                <td>
+                  <span class="badge {% if c.is_admin %}badge-blue{% else %}badge-neutral{% endif %}">
+                    {% if c.is_admin %}Administrador{% else %}Consultor{% endif %}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge {% if c.ativo %}badge-green{% else %}badge-neutral{% endif %}">
+                    {% if c.ativo %}Ativo{% else %}Inativo{% endif %}
+                  </span>
+                </td>
+                <td>
+                  <div style="display:flex; gap:8px; justify-content:flex-end;">
+                    <button class="btn btn-outline btn-sm" onclick='openEditConsultorModal({{ c|tojson }})'>Editar</button>
+                    <button class="btn btn-outline btn-sm" onclick="openSenhaModal({{ c.id }}, '{{ c.nome }}')">Senha</button>
+                    {% if c.nome != session.consultor %}
+                    <form method="POST" action="/consultores/excluir/{{ c.id }}" onsubmit="return confirm('Remover este consultor?')">
+                      <button type="submit" class="btn btn-danger btn-sm"><i class="fas fa-trash"></i></button>
+                    </form>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA: TIPOS DE MOVIMENTAÇÃO -->
+    <div id="pane-tipos" class="config-pane {% if tab == 'tipos' %}active{% endif %}">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <span style="font-size:13.5px; font-weight:700; color:var(--text);">Fluxos e Regras de Operação</span>
+        <button class="btn btn-primary btn-sm" onclick="openModal('modalTipo')">
+          <i class="fas fa-plus"></i> Criar Tipo de Mov.
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome / Código</th>
+                <th>Estoque</th>
+                <th>Financeiro</th>
+                <th>Sentido</th>
+                <th>Aprovação</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in tipos %}
+              <tr>
+                <td>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <i class="fas {{ t.icone or 'fa-box' }}" style="color:{{ t.cor }};"></i>
+                    <div>
+                      <b>{{ t.nome }}</b>
+                      <div class="font-mono text-muted text-xs">{{ t.codigo }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="badge {% if t.afeta_estoque %}badge-green{% else %}badge-neutral{% endif %}">
+                    {{ 'Sim' if t.afeta_estoque else 'Não' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge {% if t.afeta_financeiro %}badge-blue{% else %}badge-neutral{% endif %}">
+                    {{ 'Sim' if t.afeta_financeiro else 'Não' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge {% if t.eh_saida %}badge-neutral{% else %}badge-green{% endif %}">
+                    {{ 'Saída' if t.eh_saida else 'Entrada' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge {% if t.requer_aprovacao %}badge-blue{% else %}badge-neutral{% endif %}">
+                    {{ 'Requer' if t.requer_aprovacao else 'Bypass' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge {% if t.ativo %}badge-green{% else %}badge-neutral{% endif %}">
+                    {{ 'Ativo' if t.ativo else 'Inativo' }}
+                  </span>
+                </td>
+                <td>
+                  <button class="btn btn-outline btn-sm" onclick='openEditTipoModal({{ t|tojson }})'>Editar</button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA: EXCEL IMPORT -->
+    <div id="pane-excel" class="config-pane {% if tab == 'excel' %}active{% endif %}">
+      <div class="config-card">
+        <div class="config-card-title"><i class="fas fa-file-excel"></i> Carga em Lote via Planilha</div>
+        <p style="color:var(--text-sub); font-size:13px; margin-bottom:18px;">
+          Selecione uma planilha de controle preenchida para importar múltiplos pedidos e itens ao mesmo tempo.
+        </p>
+
+        <form method="POST" action="/importar" enctype="multipart/form-data">
+          <div class="upload-area" id="excelUploadArea" style="margin-bottom:16px;">
+            <i class="upload-area-icon fas fa-cloud-arrow-up"></i>
+            <p>Arraste a planilha ou <strong>clique aqui</strong> para selecionar</p>
+            <input type="file" name="file" id="arquivo" style="display:none;" accept=".xlsx">
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <a href="/modelo_excel" class="btn btn-outline">
+              <i class="fas fa-download"></i> Baixar Planilha Modelo
+            </a>
+            <button type="submit" class="btn btn-primary">
+              <i class="fas fa-upload"></i> Processar Importação
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODAL: NOVO CONSULTOR -->
+<div id="modalConsultor" class="min-modal">
+  <div class="min-modal-content" style="max-width: 500px;">
+    <div class="min-modal-header">
+      <h3>Novo Membro da Equipe</h3>
+      <button class="min-modal-close" onclick="closeModal('modalConsultor')">×</button>
+    </div>
+    <form method="POST" action="/consultores/novo">
+      <div class="form-group mb-2">
+        <label class="form-label">Nome *</label>
+        <input type="text" name="nome" class="form-control" required>
+      </div>
+      <div class="form-group mb-2">
+        <label class="form-label">E-mail</label>
+        <input type="email" name="email" class="form-control">
+      </div>
+      <div class="form-group mb-2">
+        <label class="form-label">Senha de Acesso *</label>
+        <input type="password" name="senha" class="form-control" required>
+      </div>
+      <div class="form-group mb-3">
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13.5px; margin-top:12px;">
+          <input type="checkbox" name="is_admin" id="chkAdmin" onchange="toggleAdminPresets()"> <b>Perfil Administrador</b> (Pre-seta todas as permissões)
+        </label>
+      </div>
+      <div id="permissionsSection" style="padding: 10px 14px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; background: var(--gray-50); border-radius: var(--radius);">
+        <span style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted); margin-bottom:4px; display:block;">Permissões Distribuídas</span>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+          <input type="checkbox" name="perm_financeiro" class="perm-chk"> Financeiro (Faturamento e Dashboards)
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+          <input type="checkbox" name="perm_configuracoes" class="perm-chk"> Configurações (Acesso a esta Central)
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+          <input type="checkbox" name="perm_excluir" class="perm-chk"> Excluir (Deletar Despachos)
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+          <input type="checkbox" name="perm_forcar_divergencia" class="perm-chk"> Forçar Divergência
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+          <input type="checkbox" name="perm_ver_todos" class="perm-chk"> Ver Todos os Despachos
+        </label>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modalConsultor')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Adicionar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: EDITAR CONSULTOR -->
+<div id="modalEditarConsultor" class="min-modal">
+  <div class="min-modal-content" style="max-width: 500px;">
+    <div class="min-modal-header">
+      <h3>Editar Membro da Equipe</h3>
+      <button class="min-modal-close" onclick="closeModal('modalEditarConsultor')">×</button>
+    </div>
+    <form id="formEditarConsultor" method="POST">
+      <div class="form-group mb-2">
+        <label class="form-label">Nome *</label>
+        <input type="text" name="nome" id="editNome" class="form-control" required>
+      </div>
+      <div class="form-group mb-2">
+        <label class="form-label">E-mail</label>
+        <input type="email" name="email" id="editEmail" class="form-control">
+      </div>
+      <div class="form-group mb-3">
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13.5px; margin-top:12px;">
+          <input type="checkbox" name="is_admin" id="editChkAdmin" onchange="toggleEditAdminPresets()"> <b>Perfil Administrador</b> (Pre-seta todas as permissões)
+        </label>
+      </div>
+      <div id="editPermissionsSection" style="padding: 10px 14px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; background: var(--gray-50); border-radius: var(--radius);">
+        <span style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted); margin-bottom:4px; display:block;">Permissões Distribuídas</span>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+          <input type="checkbox" name="perm_financeiro" id="editPermFinanceiro" class="edit-perm-chk"> Financeiro (Faturamento e Dashboards)
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+          <input type="checkbox" name="perm_configuracoes" id="editPermConfiguracoes" class="edit-perm-chk"> Configurações (Acesso a esta Central)
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+          <input type="checkbox" name="perm_excluir" id="editPermExcluir" class="edit-perm-chk"> Excluir (Deletar Despachos)
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+          <input type="checkbox" name="perm_forcar_divergencia" id="editPermForcarDivergencia" class="edit-perm-chk"> Forçar Divergência
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+          <input type="checkbox" name="perm_ver_todos" id="editPermVerTodos" class="edit-perm-chk"> Ver Todos os Despachos
+        </label>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modalEditarConsultor')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: ALTERAR SENHA -->
+<div id="modalSenha" class="min-modal">
+  <div class="min-modal-content">
+    <div class="min-modal-header">
+      <h3>Alterar Senha — <span id="mSenhaNome" style="color:var(--accent);"></span></h3>
+      <button class="min-modal-close" onclick="closeModal('modalSenha')">×</button>
+    </div>
+    <form id="formSenha" method="POST">
+      <div class="form-group mb-3">
+        <label class="form-label">Nova Senha *</label>
+        <input type="password" name="senha" class="form-control" required>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modalSenha')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Alterar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: NOVO TIPO MOVIMENTAÇÃO -->
+<div id="modalTipo" class="min-modal">
+  <div class="min-modal-content" style="max-width:520px;">
+    <div class="min-modal-header">
+      <h3>Novo Tipo de Movimentação</h3>
+      <button class="min-modal-close" onclick="closeModal('modalTipo')">×</button>
+    </div>
+    <form method="POST" action="/tipos/novo">
+      <div class="form-grid mb-2">
+        <div class="form-group">
+          <label class="form-label">Nome *</label>
+          <input type="text" name="nome" class="form-control" placeholder="Ex: Entrada Fornecedor" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Código Único *</label>
+          <input type="text" name="codigo" class="form-control" placeholder="Ex: ENTRADA_FORN" required>
+        </div>
+      </div>
+      <div class="form-group mb-2">
+        <label class="form-label">Descrição</label>
+        <input type="text" name="descricao" class="form-control" placeholder="Anotações internas...">
+      </div>
+      <div class="form-grid mb-3">
+        <div class="form-group">
+          <label class="form-label">Ícone FontAwesome</label>
+          <input type="text" name="icone" class="form-control" value="fa-arrow-right-arrow-left">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Cor Hexadecimal</label>
+          <input type="color" name="cor" class="form-control" value="#2563eb" style="padding: 2px; height: 38px;">
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:18px;">
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px;">
+          <input type="checkbox" name="afeta_estoque" checked> Afeta Estoque Físico
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px;">
+          <input type="checkbox" name="afeta_financeiro" checked> Afeta Faturamento/Financeiro
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px;">
+          <input type="checkbox" name="eh_saida" checked> Tipo de Saída (Dedução do estoque)
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px;">
+          <input type="checkbox" name="requer_aprovacao"> Requer Aprovação de Admin para Bipar
+        </label>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modalTipo')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: EDITAR TIPO MOVIMENTAÇÃO -->
+<div id="modalEditTipo" class="min-modal">
+  <div class="min-modal-content" style="max-width:520px;">
+    <div class="min-modal-header">
+      <h3>Editar Tipo de Movimentação</h3>
+      <button class="min-modal-close" onclick="closeModal('modalEditTipo')">×</button>
+    </div>
+    <form id="formEditTipo" method="POST">
+      <div class="form-group mb-2">
+        <label class="form-label">Nome *</label>
+        <input type="text" id="etNome" name="nome" class="form-control" required>
+      </div>
+      <div class="form-group mb-2">
+        <label class="form-label">Descrição</label>
+        <input type="text" id="etDesc" name="descricao" class="form-control">
+      </div>
+      <div class="form-grid mb-3">
+        <div class="form-group">
+          <label class="form-label">Ícone FontAwesome</label>
+          <input type="text" id="etIcone" name="icone" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Cor Hexadecimal</label>
+          <input type="color" id="etCor" name="cor" class="form-control" style="padding: 2px; height: 38px;">
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:18px;">
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px;">
+          <input type="checkbox" id="etAfetaEstoque" name="afeta_estoque"> Afeta Estoque Físico
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px;">
+          <input type="checkbox" id="etAfetaFinanceiro" name="afeta_financeiro"> Afeta Faturamento/Financeiro
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px;">
+          <input type="checkbox" id="etEhSaida" name="eh_saida"> Tipo de Saída (Dedução do estoque)
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px;">
+          <input type="checkbox" id="etRequerAprovacao" name="requer_aprovacao"> Requer Aprovação de Admin para Bipar
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px; color:var(--text-muted);">
+          <input type="checkbox" id="etAtivo" name="ativo"> Ativo (Exibir na criação de despachos)
+        </label>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modalEditTipo')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function showTab(tabId) {
+    // Esconder todos os painéis e atalhos
+    document.querySelectorAll('.config-pane').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.config-menu-item').forEach(el => el.classList.remove('active'));
+    
+    // Mostrar ativo
+    document.getElementById('pane-' + tabId)?.classList.add('active');
+    const menuBtn = [...document.querySelectorAll('.config-menu-item')].find(btn => btn.onclick.toString().includes("'" + tabId + "'"));
+    if (menuBtn) menuBtn.classList.add('active');
+    
+    // Atualizar URL sem recarregar
+    const url = new URL(window.location);
+    url.searchParams.set('tab', tabId);
+    window.history.pushState({}, '', url);
+  }
+
+  function openModal(id) {
+    const m = document.getElementById(id);
+    if (m) m.style.display = 'flex';
+  }
+
+  function closeModal(id) {
+    const m = document.getElementById(id);
+    if (m) m.style.display = 'none';
+  }
+
+  function openSenhaModal(id, nome) {
+    document.getElementById('mSenhaNome').textContent = nome;
+    document.getElementById('formSenha').action = '/consultores/trocar_senha/' + id;
+    openModal('modalSenha');
+  }
+
+  function toggleAdminPresets() {
+    const isAdmin = document.getElementById('chkAdmin').checked;
+    document.querySelectorAll('.perm-chk').forEach(chk => {
+      chk.checked = isAdmin;
+    });
+  }
+
+  function toggleEditAdminPresets() {
+    const isAdmin = document.getElementById('editChkAdmin').checked;
+    document.querySelectorAll('.edit-perm-chk').forEach(chk => {
+      chk.checked = isAdmin;
+    });
+  }
+
+  function openEditConsultorModal(c) {
+    document.getElementById('formEditarConsultor').action = '/consultores/editar/' + c.id;
+    document.getElementById('editNome').value = c.nome;
+    document.getElementById('editEmail').value = c.email || '';
+    document.getElementById('editChkAdmin').checked = !!c.is_admin;
+    
+    document.getElementById('editPermFinanceiro').checked = !!c.perm_financeiro;
+    document.getElementById('editPermConfiguracoes').checked = !!c.perm_configuracoes;
+    document.getElementById('editPermExcluir').checked = !!c.perm_excluir;
+    document.getElementById('editPermForcarDivergencia').checked = !!c.perm_forcar_divergencia;
+    document.getElementById('editPermVerTodos').checked = !!c.perm_ver_todos;
+    
+    openModal('modalEditarConsultor');
+  }
+
+  function openEditTipoModal(t) {
+    document.getElementById('formEditTipo').action = '/tipos/editar/' + t.id;
+    document.getElementById('etNome').value = t.nome;
+    document.getElementById('etDesc').value = t.descricao || '';
+    document.getElementById('etIcone').value = t.icone || 'fa-arrow-right-arrow-left';
+    document.getElementById('etCor').value = t.cor || '#2563eb';
+    
+    document.getElementById('etAfetaEstoque').checked = !!t.afeta_estoque;
+    document.getElementById('etAfetaFinanceiro').checked = !!t.afeta_financeiro;
+    document.getElementById('etEhSaida').checked = !!t.eh_saida;
+    document.getElementById('etRequerAprovacao').checked = !!t.requer_aprovacao;
+    document.getElementById('etAtivo').checked = !!t.ativo;
+    
+    openModal('modalEditTipo');
+  }
+
+  // Lógica Drag and drop para upload no Excel Tab
+  const uArea = document.getElementById('excelUploadArea');
+  const fInput = document.getElementById('arquivo');
+  if (uArea && fInput) {
+    uArea.addEventListener('click', () => fInput.click());
+    ['dragover','dragenter'].forEach(ev => uArea.addEventListener(ev, e => { e.preventDefault(); uArea.style.borderColor = 'var(--accent)'; }));
+    ['dragleave','dragend'].forEach(ev => uArea.addEventListener(ev, () => uArea.style.borderColor = ''));
+    uArea.addEventListener('drop', e => {
+      e.preventDefault(); uArea.style.borderColor = '';
+      if (e.dataTransfer.files.length) { fInput.files = e.dataTransfer.files; uArea.querySelector('p').innerHTML = `<i class="fas fa-file-excel" style="color:var(--success)"></i> <strong>${e.dataTransfer.files[0].name}</strong> selecionada.`; }
+    });
+    fInput.addEventListener('change', () => { if (fInput.files.length) uArea.querySelector('p').innerHTML = `<i class="fas fa-file-excel" style="color:var(--success)"></i> <strong>${fInput.files[0].name}</strong> selecionada.`; });
+  }
+</script>
+{% endblock %}

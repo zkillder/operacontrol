@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR Code inválido — OperaControl</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="confirm-page">
+  <div class="confirm-card" style="text-align:center;">
+    <div style="width:72px;height:72px;background:var(--danger-bg);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;border:2px solid var(--danger-border);">
+      <i class="fas fa-circle-xmark" style="font-size:32px;color:var(--danger);"></i>
+    </div>
+    <h2 style="font-size:20px;font-weight:800;margin-bottom:8px;">Despacho não encontrado</h2>
+    <p style="color:var(--text-sub);font-size:13.5px;">O QR Code escaneado não corresponde a nenhum despacho válido no sistema.</p>
+    <p style="color:var(--text-muted);font-size:12.5px;margin-top:10px;">Entre em contato com o responsável pelo despacho.</p>
+  </div>
+</div>
+</body>
+</html>

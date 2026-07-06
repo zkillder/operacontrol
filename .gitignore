@@ -1,0 +1,37 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Database local
+*.db
+*.sqlite
+*.sqlite3
+
+# Docker/Postgres data
+pgdata/
+postgres-data/
+
+# Generated files
+static/qrcodes/
+*.log
+
+# OS / Editor
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Firebase / credentials
+firebase-service-account.json
+serviceAccountKey.json
+*.credentials.json
+
+# Antigravity/Cursor generated temporary files
+.cursorrules

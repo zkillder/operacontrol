@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+{% block title %}Financeiro — OperaControl{% endblock %}
+{% block page_title %}Financeiro{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Dashboard Financeiro</h2>
+    <p>Faturamento, movimentações e análise por tipo</p>
+  </div>
+</div>
+
+<!-- FILTROS DIA / MÊS / ANO -->
+<div class="fin-toolbar card" style="padding:16px 20px;margin-bottom:20px;">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+    <div class="btn-group-period">
+      <button class="btn-period active" data-modo="dia">Dia</button>
+      <button class="btn-period" data-modo="mes">Mês</button>
+      <button class="btn-period" data-modo="ano">Ano</button>
+    </div>
+    <input type="date" id="refDate" class="form-control" style="width:160px;" value="{{ hoje }}">
+    <button class="btn btn-primary btn-sm" id="btnAtualizar">
+      <i class="fas fa-sync-alt"></i> Atualizar
+    </button>
+    <span id="lblPeriodo" class="text-muted text-sm" style="margin-left:auto;"></span>
+  </div>
+</div>
+
+<!-- CARDS TOTALIZADORES -->
+<div id="cardsFinanceiro" class="stats-grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-bottom:24px;">
+  <div class="stat-card skeleton-card" style="grid-column:1/-1;height:100px;"></div>
+</div>
+
+<!-- GRÁFICO + POR TIPO -->
+<div class="charts-grid" style="margin-bottom:24px;">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-chart-area" style="color:var(--brand);margin-right:6px;"></i>Faturamento no Período</span>
+    </div>
+    <div class="card-body" style="padding:16px 20px;">
+      <div class="chart-wrap" style="height:260px;">
+        <canvas id="chartFaturamento"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-chart-pie" style="color:var(--brand);margin-right:6px;"></i>Por Tipo</span>
+    </div>
+    <div class="card-body" style="padding:16px 20px;">
+      <div class="chart-wrap" style="height:260px;">
+        <canvas id="chartTipos"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TABELA POR TIPO + TOP CLIENTES -->
+<div class="recent-grid">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-table" style="color:var(--brand);margin-right:6px;"></i>Detalhamento por Tipo</span>
+    </div>
+    <div id="tabelaTipos">
+      <div class="empty-state"><div class="empty-state-icon"><i class="fas fa-spinner fa-spin"></i></div><p>Carregando...</p></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-trophy" style="color:#f59e0b;margin-right:6px;"></i>Top Clientes</span>
+    </div>
+    <div id="topClientes">
+      <div class="empty-state"><div class="empty-state-icon"><i class="fas fa-spinner fa-spin"></i></div><p>Carregando...</p></div>
+    </div>
+  </div>
+</div>
+
+<style>
+.btn-group-period { display:flex; border:1.5px solid var(--border); border-radius:8px; overflow:hidden; }
+.btn-period {
+  padding:7px 18px; font-size:13px; font-weight:600; font-family:var(--font-body);
+  background:var(--surface); border:none; border-right:1.5px solid var(--border); cursor:pointer;
+  color:var(--text-sub); transition:all .15s;
+}
+.btn-period:last-child { border-right:none; }
+.btn-period.active { background:var(--brand); color:var(--btn-primary-fg); }
+.btn-period:hover:not(.active) { background:var(--gray-100); }
+
+.fin-card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius-lg); padding:20px;
+  display:flex; flex-direction:column; gap:6px;
+}
+.fin-card-label { font-size:12px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:.4px; }
+.fin-card-valor { font-family:var(--font-display); font-size:26px; font-weight:800; color:var(--text); }
+.fin-card-valor.green { color:var(--success); }
+.fin-card-valor.blue  { color:var(--brand); }
+.fin-card-valor.orange{ color:var(--warning); }
+.fin-card-valor.red   { color:var(--danger); }
+.fin-card-sub { font-size:12px; color:var(--text-muted); }
+
+.tipo-row {
+  display:flex; align-items:center; gap:12px; padding:10px 20px;
+  border-bottom:1px solid var(--border);
+}
+.tipo-row:last-child { border-bottom:none; }
+.tipo-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.tipo-nome { flex:1; font-size:13.5px; font-weight:600; }
+.tipo-qtd  { font-size:12px; color:var(--text-muted); }
+.tipo-valor{ font-family:var(--font-display); font-size:14px; font-weight:700; color:var(--text); min-width:100px; text-align:right; }
+
+.bar-bg { background:var(--border); border-radius:99px; height:4px; margin-top:4px; overflow:hidden; }
+.bar-fill { height:100%; border-radius:99px; transition:width .6s ease; }
+
+.cli-row { display:flex; align-items:center; gap:10px; padding:10px 20px; border-bottom:1px solid var(--border); }
+.cli-row:last-child { border-bottom:none; }
+.cli-rank { width:22px; height:22px; background:var(--bg); border-radius:50%; display:flex;align-items:center;justify-content:center; font-size:11px; font-weight:700; color:var(--text-muted); flex-shrink:0; }
+.cli-rank.gold { background:#fef3c7; color:#92400e; }
+.cli-nome  { flex:1; font-size:13.5px; font-weight:500; }
+.cli-valor { font-family:var(--font-display); font-size:13px; font-weight:700; color:var(--brand); }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+let modo = 'dia';
+let chartFat = null;
+let chartTipo = null;
+
+function fmtBRL(v) {
+  if (v === undefined || v === null || isNaN(v)) return 'R$ 0,00';
+  const val = parseFloat(v);
+  const fixed = val.toFixed(2);
+  const parts = fixed.split('.');
+  const intPart = parts[0];
+  const decPart = parts[1];
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return 'R$ ' + formattedInt + ',' + decPart;
+}
+function fmtData(d) {
+  if (!d) return '—';
+  const [y,m,day] = d.split('-');
+  return `${day}/${m}/${y}`;
+}
+
+document.querySelectorAll('.btn-period').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.btn-period').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    modo = btn.dataset.modo;
+    carregar();
+  });
+});
+
+document.getElementById('btnAtualizar').addEventListener('click', carregar);
+
+async function carregar() {
+  const ref = document.getElementById('refDate').value || '{{ hoje }}';
+  const res = await fetch(`/api/financeiro?modo=${modo}&ref=${ref}`);
+  const data = await res.json();
+  renderCards(data.totais, data.periodo);
+  renderGraficos(data.serie, data.por_tipo);
+  renderTabelaTipos(data.por_tipo, data.totais);
+  renderTopClientes(data.top_clientes);
+
+  const p = data.periodo;
+  const lblEl = document.getElementById('lblPeriodo');
+  if (p.inicio === p.fim) lblEl.textContent = fmtData(p.inicio);
+  else lblEl.textContent = `${fmtData(p.inicio)} — ${fmtData(p.fim)}`;
+}
+
+function renderCards(t, periodo) {
+  if (!t) return;
+  const grid = document.getElementById('cardsFinanceiro');
+  grid.innerHTML = `
+    <div class="fin-card">
+      <div class="fin-card-label">💰 Faturamento (financeiro)</div>
+      <div class="fin-card-valor green">${fmtBRL(t.faturamento || 0)}</div>
+      <div class="fin-card-sub">Vendas e despachos com valor</div>
+    </div>
+    <div class="fin-card">
+      <div class="fin-card-label">📦 Sem impacto financeiro</div>
+      <div class="fin-card-valor orange">${fmtBRL(t.sem_financeiro || 0)}</div>
+      <div class="fin-card-sub">Cortesias, requisições, etc.</div>
+    </div>
+    <div class="fin-card">
+      <div class="fin-card-label">🏷️ Descontos concedidos</div>
+      <div class="fin-card-valor red">${fmtBRL(t.descontos || 0)}</div>
+      <div class="fin-card-sub">Total de descontos no período</div>
+    </div>
+    <div class="fin-card">
+      <div class="fin-card-label">📋 Movimentações</div>
+      <div class="fin-card-valor blue">${t.total_movs || 0}</div>
+      <div class="fin-card-sub">${t.clientes || 0} cliente(s) único(s)</div>
+    </div>
+  `;
+}
+
+function renderGraficos(serie, porTipo) {
+  // Gráfico de faturamento (linha)
+  const labels = serie.map(r => r.data ? r.data.substring(5).replace('-','/') : '');
+  const fatData = serie.map(r => parseFloat(r.faturamento || 0));
+  const qtyData = serie.map(r => r.qtd_movs || 0);
+
+  if (chartFat) chartFat.destroy();
+  const ctx1 = document.getElementById('chartFaturamento').getContext('2d');
+  chartFat = new Chart(ctx1, {
+    data: {
+      labels,
+      datasets: [
+        {
+          type: 'bar',
+          label: 'Faturamento (R$)',
+          data: fatData,
+          backgroundColor: 'rgba(37,99,235,.15)',
+          borderColor: 'rgba(37,99,235,.4)',
+          borderWidth: 1,
+          borderRadius: 4,
+          yAxisID: 'y',
+        },
+        {
+          type: 'line',
+          label: 'Qtd. movimentos',
+          data: qtyData,
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16,185,129,.08)',
+          tension: 0.4,
+          pointRadius: 3,
+          fill: true,
+          yAxisID: 'y1',
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { font: { family: 'DM Sans' }, boxWidth: 12 } } },
+      scales: {
+        y:  { position: 'left',  ticks: { callback: v => 'R$'+v.toLocaleString('pt-BR'), font: { size: 11 } }, grid: { color: '#f1f5f9' } },
+        y1: { position: 'right', ticks: { font: { size: 11 } }, grid: { display: false } },
+        x:  { ticks: { font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+
+  // Gráfico pizza por tipo
+  const tiposFin = porTipo.filter(t => parseFloat(t.total) > 0);
+  if (chartTipo) chartTipo.destroy();
+  const ctx2 = document.getElementById('chartTipos').getContext('2d');
+  chartTipo = new Chart(ctx2, {
+    type: 'doughnut',
+    data: {
+      labels: tiposFin.map(t => t.nome),
+      datasets: [{
+        data: tiposFin.map(t => parseFloat(t.total)),
+        backgroundColor: tiposFin.map(t => t.cor || '#2563eb'),
+        borderWidth: 2,
+        borderColor: '#fff',
+        hoverBorderWidth: 3,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '62%',
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { family: 'DM Sans', size: 12 }, boxWidth: 12 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${fmtBRL(ctx.raw)}` } }
+      }
+    }
+  });
+}
+
+function renderTabelaTipos(tipos, totais) {
+  const total = parseFloat((totais && totais.faturamento) || 1);
+  const div = document.getElementById('tabelaTipos');
+  if (!tipos || tipos.length === 0) {
+    div.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i class="fas fa-chart-bar"></i></div><p>Sem dados no período.</p></div>';
+    return;
+  }
+  div.innerHTML = tipos.map(t => {
+    const val = parseFloat(t.total);
+    const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+    const fin = t.afeta_financeiro ? '' : '<span style="font-size:10px;color:var(--text-muted);margin-left:4px;">(sem financeiro)</span>';
+    return `
+      <div class="tipo-row">
+        <div class="tipo-dot" style="background:${t.cor || '#94a3b8'};"></div>
+        <div style="flex:1;">
+          <div style="display:flex;align-items:center;">
+            <span class="tipo-nome">${t.nome}${fin}</span>
+            <span class="tipo-qtd">${t.qtd} mov.</span>
+            <span class="tipo-valor">${fmtBRL(val)}</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${t.cor || '#2563eb'};"></div></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderTopClientes(clientes) {
+  const div = document.getElementById('topClientes');
+  if (!clientes || clientes.length === 0) {
+    div.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i class="fas fa-users"></i></div><p>Sem dados no período.</p></div>';
+    return;
+  }
+  const maxVal = Math.max(...clientes.map(c => parseFloat(c.total)));
+  div.innerHTML = clientes.map((c, i) => {
+    const pct = maxVal > 0 ? Math.round((parseFloat(c.total) / maxVal) * 100) : 0;
+    return `
+      <div class="cli-row">
+        <div class="cli-rank ${i === 0 ? 'gold' : ''}">${i + 1}</div>
+        <div style="flex:1;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="cli-nome">${c.cliente || '—'}</span>
+            <span class="cli-valor">${fmtBRL(c.total)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:3px;">
+            <div class="bar-bg" style="flex:1;"><div class="bar-fill" style="width:${pct}%;background:var(--brand);"></div></div>
+            <span style="font-size:11px;color:var(--text-muted);">${c.qtd} mov.</span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// Carrega ao abrir
+carregar();
+</script>
+{% endblock %}

@@ -1,0 +1,410 @@
+{% extends "base.html" %}
+{% block title %}Conferência — {{ despacho.numero_doc }}{% endblock %}
+{% block page_title %}Conferência de Itens{% endblock %}
+
+{% block content %}
+{% set total_conf = namespace(v=0) %}
+{% for item in itens %}{% set total_conf.v = total_conf.v + item.qtd_conferida %}{% endfor %}
+{% set total_esp = itens|sum(attribute='quantidade') or 1 %}
+{% set pct = ((total_conf.v / total_esp * 100) if total_esp > 0 else 0)|int %}
+
+<div class="page-header" style="margin-bottom: 20px;">
+  <div class="page-header-left">
+    <h2>Conferência de Itens</h2>
+    <p class="page-area-description">Validação e bipe de código de barras para movimentação de {{ despacho.tipo_nome }} #{{ despacho.id }} (Doc: {{ despacho.numero_doc or '—' }}, Cliente: {{ despacho.cliente or '—' }}).</p>
+  </div>
+  <div class="page-header-actions">
+    <span id="statusBadge" class="badge badge-{{ despacho.status|lower|replace(' ','-') }}" style="font-size:13px;padding:6px 14px;">
+      {{ despacho.status }}
+    </span>
+    <a href="{{ url_for('listar') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Voltar</a>
+  </div>
+</div>
+
+<!-- PROGRESS -->
+<div class="card mb-3">
+  <div class="card-body" style="padding:20px 24px;">
+    <div class="flex items-center justify-between mb-2">
+      <span style="font-size:13px;font-weight:600;color:var(--text-sub);">Progresso da conferência</span>
+      <span style="font-size:13px;font-weight:700;" id="pctLabel">{{ pct }}%</span>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar {% if pct < 50 %}danger{% endif %}" id="progressBar" style="width:{{ pct }}%;"></div>
+    </div>
+    <div class="flex justify-between mt-2" style="font-size:12px;color:var(--text-muted);">
+      <span id="confLabel">{{ total_conf.v }} conferidos</span>
+      <span id="espLabel">{{ total_esp }} esperados</span>
+    </div>
+  </div>
+</div>
+
+<!-- GRID: scanner + tabela -->
+<div style="display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start;">
+
+  <!-- SCANNER PANEL -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+
+    <!-- STATS -->
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+      <div class="card" style="padding:14px;text-align:center;">
+        <div style="font-size:26px;font-weight:800;color:var(--brand);" id="totalEsp">{{ total_esp }}</div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Esperado</div>
+      </div>
+      <div class="card" style="padding:14px;text-align:center;">
+        <div style="font-size:26px;font-weight:800;color:var(--success);" id="totalConf">{{ total_conf.v }}</div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Conferido</div>
+      </div>
+      <div class="card" style="padding:14px;text-align:center;">
+        <div style="font-size:26px;font-weight:800;color:var(--danger);" id="totalFalta">{{ [0, total_esp - total_conf.v]|max }}</div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Faltam</div>
+      </div>
+    </div>
+
+    <!-- INPUT SCANNER / MANUAL -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title"><i class="fas fa-barcode"></i> Leitura</span>
+        <div class="tabs" style="border:none;margin-bottom:-1px;">
+          <button class="tab-btn active" style="padding:6px 12px;font-size:12px;" onclick="switchTab(event,'auto')">Scanner</button>
+          <button class="tab-btn" style="padding:6px 12px;font-size:12px;" onclick="switchTab(event,'manual')">Manual</button>
+        </div>
+      </div>
+      <div class="card-body" style="padding:16px;">
+        <!-- AUTO -->
+        <div id="tab-auto">
+          <div class="scan-input-wrap">
+            <i class="scan-input-icon fas fa-barcode"></i>
+            <input type="text" id="barcodeInput" class="scan-input" placeholder="Escaneie o código..." autofocus autocomplete="off">
+            <div class="scan-pulse" id="scanPulse"></div>
+          </div>
+          <p class="form-hint mt-1"><i class="fas fa-info-circle"></i> O campo está ativo. Escaneie a qualquer momento.</p>
+          
+          <button type="button" class="btn btn-outline btn-block btn-sm mt-2" id="btnToggleCamera" onclick="toggleCameraScanner()">
+            <i class="fas fa-camera"></i> Leitor via Câmera
+          </button>
+          
+          <div id="cameraScannerContainer" style="display:none; margin-top:12px; border: 1px solid var(--border); border-radius: var(--radius); overflow:hidden; box-shadow: var(--shadow-sm);">
+            <div id="qr-reader" style="width:100%; max-width:100%; border:none;"></div>
+            <div style="padding: 8px; background: var(--gray-50); border-top: 1px solid var(--border); display:flex; gap:8px;">
+              <button type="button" class="btn btn-danger btn-sm btn-block" onclick="stopCameraScanner()">
+                <i class="fas fa-video-slash"></i> Fechar Câmera
+              </button>
+            </div>
+          </div>
+        </div>
+        <!-- MANUAL -->
+        <div id="tab-manual" style="display:none;">
+          <div class="form-group">
+            <label class="form-label">Código (EAN ou SKU)</label>
+            <input type="text" id="manualCod" class="form-control" placeholder="Digite o código">
+          </div>
+          <div class="form-group mt-2">
+            <label class="form-label">Quantidade</label>
+            <input type="number" id="manualQtd" class="form-control" value="1" min="1">
+          </div>
+          <button class="btn btn-primary btn-block mt-2" onclick="doManual()">
+            <i class="fas fa-plus"></i> Lançar
+          </button>
+        </div>
+
+        <!-- TOAST -->
+        <div id="scanToast" style="min-height:44px;margin-top:14px;"></div>
+      </div>
+    </div>
+
+    <!-- LOG RECENTE -->
+    <div class="card">
+      <div class="card-header"><span class="card-title"><i class="fas fa-clock-rotate-left"></i> Últimas leituras</span></div>
+      <div id="logList" style="max-height:200px;overflow-y:auto;">
+        {% if logs %}
+        {% for l in logs[:10] %}
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);font-size:12.5px;">
+          <i class="fas {% if l.tipo_lancamento=='Scanner' %}fa-barcode{% else %}fa-keyboard{% endif %}" style="color:var(--text-muted);"></i>
+          <div style="flex:1;">
+            <strong>{{ l.descricao|truncate(28) }}</strong>
+            <span style="color:var(--text-muted);"> ×{{ l.quantidade }}</span>
+          </div>
+          <span style="color:var(--text-muted);font-size:11px;">{{ l.data_hora.split(' ')[1] if ' ' in l.data_hora else l.data_hora }}</span>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">Nenhuma leitura ainda.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- BOTÃO FINALIZAR -->
+    <form action="{{ url_for('finalizar_conferencia', id=despacho.id) }}" method="POST">
+      <input type="hidden" name="force_div" id="forceDivInput" value="0">
+      {% if despacho.status == 'Conferido' %}
+      <button type="submit" id="btnFinalizar" class="btn btn-success btn-block btn-lg">
+        <i class="fas fa-truck-ramp-box"></i> Finalizar e Despachar
+      </button>
+      {% elif session.is_admin or session.perm_forcar_divergencia %}
+      <button type="submit" id="btnFinalizar" class="btn btn-warning btn-block btn-lg" onclick="document.getElementById('forceDivInput').value='1'">
+        <i class="fas fa-triangle-exclamation"></i> Forçar Finalização (Divergente)
+      </button>
+      {% else %}
+      <button type="submit" id="btnFinalizar" class="btn btn-success btn-block btn-lg" disabled>
+        <i class="fas fa-truck-ramp-box"></i> Finalizar e Despachar
+      </button>
+      {% endif %}
+    </form>
+
+  </div>
+
+  <!-- TABELA DE ITENS -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-table-list"></i> Itens do Pedido</span>
+      <span class="badge badge-neutral">{{ itens|length }} itens</span>
+    </div>
+    <div class="table-wrapper">
+      <table id="itensTable">
+        <thead>
+          <tr>
+            <th>SKU / EAN</th>
+            <th>Descrição</th>
+            <th style="text-align:center;">Esp.</th>
+            <th style="text-align:center;">Conf.</th>
+            <th style="text-align:center;">Diff</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in itens %}
+          <tr id="row-{{ item.id }}"
+            class="{% if item.status_item=='Conferido' %}item-row-ok{% elif item.status_item=='Excedente' %}item-row-ex{% elif item.status_item=='Parcial' %}item-row-ex{% endif %}">
+            <td>
+              <div class="font-bold" style="font-size:13px;">{{ item.codigo_produto }}</div>
+              <div class="font-mono text-muted">{{ item.codigo_barras }}</div>
+            </td>
+            <td>{{ item.descricao }}</td>
+            <td style="text-align:center;font-weight:700;">{{ item.quantidade }}</td>
+            <td style="text-align:center;font-weight:700;" class="qtd-conf">{{ item.qtd_conferida }}</td>
+            <td style="text-align:center;font-weight:700;" class="diff-cell
+              {% if item.quantidade - item.qtd_conferida > 0 %}" style="color:var(--danger);"
+              {% elif item.quantidade - item.qtd_conferida < 0 %}" style="color:var(--warning);"
+              {% else %}" style="color:var(--success);"{% endif %}>
+              {{ item.quantidade - item.qtd_conferida }}
+            </td>
+            <td>
+              <span class="badge badge-{{ item.status_item|lower }}">{{ item.status_item }}</span>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center" style="padding:32px;color:var(--text-muted);">
+            Importe os itens via Excel antes de conferir.
+          </td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<style>
+@media (max-width: 900px) {
+  .conf-grid { grid-template-columns: 1fr !important; }
+}
+</style>
+
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<script>
+const DESPACHO_ID = {{ despacho.id }};
+const barcodeInput = document.getElementById('barcodeInput');
+const scanToast    = document.getElementById('scanToast');
+
+/* tabs */
+function switchTab(e, tab) {
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  e.currentTarget.classList.add('active');
+  document.getElementById('tab-auto').style.display = tab==='auto' ? '' : 'none';
+  document.getElementById('tab-manual').style.display = tab==='manual' ? '' : 'none';
+  if (tab==='auto') barcodeInput.focus();
+  stopCameraScanner();
+}
+
+/* scanner input */
+barcodeInput.addEventListener('keypress', e => {
+  if (e.key==='Enter') { const v=barcodeInput.value.trim(); if(v) sendScan(v,'Scanner',1); barcodeInput.value=''; }
+});
+document.addEventListener('click', e => { 
+  if (document.getElementById('cameraScannerContainer').style.display === 'block') {
+    return; // Não força o foco se o scanner de câmera estiver ativo
+  }
+  if (!e.target.closest('button,a,input,select')) barcodeInput.focus(); 
+});
+
+function doManual() {
+  const cod = document.getElementById('manualCod').value.trim();
+  const qtd = parseInt(document.getElementById('manualQtd').value)||1;
+  if(cod) { sendScan(cod,'Manual',qtd); document.getElementById('manualCod').value=''; }
+}
+
+function sendScan(cod, tipo, qtd) {
+  fetch('/api/scan_v2', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({despacho_id:DESPACHO_ID, codigo_barras:cod, tipo:tipo, quantidade:qtd})
+  })
+  .then(r=>r.json()).then(data => {
+    if (data.success) { updateUI(data); toast(data.message,'ok'); beep(true); }
+    else              { toast(data.message,'err'); beep(false); }
+  }).catch(()=>toast('Erro de conexão.','err'));
+}
+
+function updateUI(data) {
+  document.getElementById('totalConf').textContent = data.conferidos;
+  document.getElementById('totalFalta').textContent = Math.max(0, data.faltam);
+
+  const total = parseInt(document.getElementById('totalEsp').textContent)||1;
+  const pct   = Math.min(100, Math.round(data.conferidos/total*100));
+  document.getElementById('progressBar').style.width = pct+'%';
+  document.getElementById('progressBar').className = 'progress-bar' + (pct<50?' danger':'');
+  document.getElementById('pctLabel').textContent = pct+'%';
+  document.getElementById('confLabel').textContent = data.conferidos+' conferidos';
+
+  const badge = document.getElementById('statusBadge');
+  badge.textContent = data.status_despacho;
+  badge.className = 'badge badge-'+data.status_despacho.toLowerCase().replace(/ /g,'-');
+
+  const btnFin = document.getElementById('btnFinalizar');
+  const forceInput = document.getElementById('forceDivInput');
+  const isAdmin = {{ 'true' if (session.is_admin or session.perm_forcar_divergencia) else 'false' }};
+  
+  if (data.status_despacho === 'Conferido') {
+    btnFin.disabled = false;
+    btnFin.className = 'btn btn-success btn-block btn-lg';
+    btnFin.innerHTML = '<i class="fas fa-truck-ramp-box"></i> Finalizar e Despachar';
+    if(forceInput) forceInput.value = '0';
+  } else if (isAdmin) {
+    btnFin.disabled = false;
+    btnFin.className = 'btn btn-warning btn-block btn-lg';
+    btnFin.innerHTML = '<i class="fas fa-triangle-exclamation"></i> Forçar Finalização (Divergente)';
+    if(forceInput) forceInput.value = '1';
+  } else {
+    btnFin.disabled = true;
+    btnFin.className = 'btn btn-success btn-block btn-lg';
+    btnFin.innerHTML = '<i class="fas fa-truck-ramp-box"></i> Finalizar e Despachar';
+    if(forceInput) forceInput.value = '0';
+  }
+
+  data.itens.forEach(item => {
+    const row = document.getElementById('row-'+item.id);
+    if (!row) return;
+    row.querySelector('.qtd-conf').textContent = item.qtd_conferida;
+    const diff = item.quantidade - item.qtd_conferida;
+    const dc = row.querySelector('.diff-cell');
+    dc.textContent = diff;
+    dc.style.color = diff>0?'var(--danger)':diff<0?'var(--warning)':'var(--success)';
+    const badge = row.querySelector('.badge');
+    badge.textContent = item.status_item;
+    badge.className = 'badge badge-'+item.status_item.toLowerCase();
+    row.className = item.status_item==='Conferido'?'item-row-ok':item.status_item==='Excedente'?'item-row-ex':item.status_item==='Parcial'?'item-row-ex':'';
+  });
+
+  // log
+  const logList = document.getElementById('logList');
+  const now = new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const entry = document.createElement('div');
+  entry.style.cssText='display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);font-size:12.5px;animation:fadeSlideIn .2s ease;';
+  entry.innerHTML=`<i class="fas fa-barcode" style="color:var(--text-muted);"></i><div style="flex:1"><strong>${data.message}</strong></div><span style="color:var(--text-muted);font-size:11px;">${now}</span>`;
+  logList.prepend(entry);
+}
+
+function toast(msg, type) {
+  scanToast.innerHTML = `<div class="scan-toast ${type}"><i class="fas ${type==='ok'?'fa-circle-check':'fa-circle-xmark'}"></i>${msg}</div>`;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=>{ const el=scanToast.firstChild; if(el){el.style.opacity='0';} }, 3000);
+}
+
+function beep(ok) {
+  try {
+    const ctx=new(window.AudioContext||window.webkitAudioContext)();
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = ok?880:220;
+    o.type = ok?'sine':'square';
+    g.gain.value = 0.08;
+    o.start(); o.stop(ctx.currentTime+(ok?.12:.35));
+  } catch(e){}
+}
+
+/* Lógica do Scanner de Câmera (html5-qrcode) */
+let html5QrCodeScanner = null;
+let lastScannedCode = "";
+let lastScannedTime = 0;
+
+function toggleCameraScanner() {
+  const container = document.getElementById('cameraScannerContainer');
+  const btn = document.getElementById('btnToggleCamera');
+  if (container.style.display === 'none') {
+    container.style.display = 'block';
+    btn.innerHTML = '<i class="fas fa-video-slash"></i> Parar Scanner';
+    startCameraScanner();
+  } else {
+    stopCameraScanner();
+  }
+}
+
+function startCameraScanner() {
+  if (html5QrCodeScanner) {
+    stopCameraScanner();
+  }
+  
+  html5QrCodeScanner = new Html5Qrcode("qr-reader");
+  
+  const qrCodeSuccessCallback = (decodedText, decodedResult) => {
+    const now = Date.now();
+    // Cooldown de 1.8 segundos para evitar bips e scans duplicados seguidos do mesmo item
+    if (decodedText === lastScannedCode && (now - lastScannedTime) < 1800) {
+      return;
+    }
+    lastScannedCode = decodedText;
+    lastScannedTime = now;
+    
+    sendScan(decodedText, 'Scanner', 1);
+  };
+  
+  const config = { 
+    fps: 15, 
+    qrbox: (width, height) => {
+      // Caixa retangular ideal para leitura de códigos de barras
+      return {
+        width: Math.floor(width * 0.85),
+        height: Math.floor(height * 0.45)
+      };
+    },
+    aspectRatio: 1.777778
+  };
+  
+  html5QrCodeScanner.start(
+    { facingMode: "environment" },
+    config, 
+    qrCodeSuccessCallback
+  ).catch(err => {
+    console.error("Erro ao iniciar câmera:", err);
+    toast("Acesso à câmera falhou. Verifique permissões.", 'err');
+    stopCameraScanner();
+  });
+}
+
+function stopCameraScanner() {
+  const container = document.getElementById('cameraScannerContainer');
+  if (container) container.style.display = 'none';
+  
+  const btn = document.getElementById('btnToggleCamera');
+  if (btn) btn.innerHTML = '<i class="fas fa-camera"></i> Leitor via Câmera';
+  
+  if (html5QrCodeScanner) {
+    html5QrCodeScanner.stop().then(() => {
+      html5QrCodeScanner = null;
+    }).catch(err => {
+      console.error("Erro ao desligar câmera:", err);
+      html5QrCodeScanner = null;
+    });
+  }
+}
+</script>
+{% endblock %}
