@@ -10,16 +10,16 @@
   </div>
   <div class="page-header-actions">
     {% if arquivado_f == '1' %}
-    <a href="{{ url_for('listar') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Voltar para Ativas</a>
+    <a href="{{ url_for('listar_movimentacoes') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Voltar para Ativas</a>
     {% else %}
-    <a href="{{ url_for('listar') }}?arquivado=1" class="btn btn-outline"><i class="fas fa-box-archive"></i> Ver Arquivadas</a>
+    <a href="{{ url_for('listar_movimentacoes') }}?arquivado=1" class="btn btn-outline"><i class="fas fa-box-archive"></i> Ver Arquivadas</a>
     {% endif %}
-    <a href="{{ url_for('cadastrar') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Nova Movimentação</a>
+    <a href="{{ url_for('nova_movimentacao') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Nova Movimentação</a>
   </div>
 </div>
 
 <!-- FILTROS -->
-<form method="GET" action="{{ url_for('listar') }}">
+<form method="GET" action="{{ url_for('listar_movimentacoes') }}">
   <input type="hidden" name="arquivado" value="{{ arquivado_f }}">
   <div class="card" style="margin-bottom:16px;padding:14px 16px;">
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
@@ -50,7 +50,7 @@
         <input type="date" name="data" class="form-control form-control-sm" value="{{ data_f }}">
       </div>
       <button type="submit" class="btn btn-sm btn-primary" style="margin-bottom:1px;"><i class="fas fa-search"></i> Filtrar</button>
-      <a href="{{ url_for('listar') }}" class="btn btn-sm btn-secondary" style="margin-bottom:1px;">Limpar</a>
+      <a href="{{ url_for('listar_movimentacoes') }}" class="btn btn-sm btn-secondary" style="margin-bottom:1px;">Limpar</a>
     </div>
   </div>
 </form>
@@ -90,7 +90,7 @@
           <td>
             <div style="display:flex;gap:4px;flex-wrap:nowrap;">
               <a href="{{ url_for('conferencia', despacho_id=d.id) }}" class="btn btn-xs btn-outline-primary" title="Conferência"><i class="fas fa-barcode"></i></a>
-              <a href="{{ url_for('editar', id=d.id) }}" class="btn btn-xs btn-outline-primary" title="Editar"><i class="fas fa-pen"></i></a>
+              <a href="{{ url_for('editar_movimentacao', id=d.id) }}" class="btn btn-xs btn-outline-primary" title="Editar"><i class="fas fa-pen"></i></a>
               <a href="{{ url_for('ver_qrcode', id=d.id) }}" class="btn btn-xs btn-outline-primary" title="QR Code"><i class="fas fa-qrcode"></i></a>
               {% if d.status != 'Finalizado' and d.status != 'Cancelado' %}
               <form method="POST" action="{{ url_for('finalizar', id=d.id) }}" style="display:inline;" onsubmit="return confirm('Finalizar e baixar estoque?')">

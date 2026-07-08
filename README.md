@@ -4,6 +4,8 @@ Plataforma SaaS de controle operacional e relatórios para microempresas — est
 
 Inclui módulo de despacho com conferência por scanner/câmera e confirmação de entrega premium via QR Code (assinatura digital + geolocalização e mapa Leaflet).
 
+> **Fase 2 — Rotas:** O conceito central é **Movimentações**. A rota principal é `/movimentacoes`. A rota `/despachos` é mantida como redirect para compatibilidade com URLs antigas.
+
 ---
 
 ## 🚀 Funcionalidades Principais

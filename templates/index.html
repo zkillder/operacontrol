@@ -23,7 +23,7 @@
     <p class="page-area-description">Cockpit de indicadores de faturamento diário, progresso de conferências ativas e monitoramento de estoque crítico.</p>
   </div>
   <div class="page-header-actions">
-    <a href="{{ url_for('cadastrar') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Nova Movimentação</a>
+    <a href="{{ url_for('nova_movimentacao') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Nova Movimentação</a>
   </div>
 </div>
 
@@ -113,7 +113,7 @@
   <div class="card">
     <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
       <span class="card-title"><i class="fas fa-clock-rotate-left icon-accent"></i>Últimas</span>
-      <a href="{{ url_for('listar') }}" class="btn btn-sm btn-outline-primary">Ver todas →</a>
+      <a href="{{ url_for('listar_movimentacoes') }}" class="btn btn-sm btn-outline-primary">Ver todas →</a>
     </div>
     <div>
       {% for m in recentes[:6] %}
@@ -140,7 +140,7 @@
     <p class="page-area-description">Acompanhamento de suas movimentações e despachos recentes de estoque.</p>
   </div>
   <div class="page-header-actions">
-    <a href="{{ url_for('cadastrar') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Nova Movimentação</a>
+    <a href="{{ url_for('nova_movimentacao') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Nova Movimentação</a>
   </div>
 </div>
 <div class="card">

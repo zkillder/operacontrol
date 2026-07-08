@@ -618,9 +618,9 @@ def dashboard():
     )
 
 
-@app.route("/despachos")
+@app.route("/movimentacoes")
 @login_required
-def listar():
+def listar_movimentacoes():
     eid = get_eid()
     conn = get_db()
     tipos = q(
@@ -655,7 +655,7 @@ def listar():
     movs = q(conn, sql + " ORDER BY m.id DESC", params)
     close_db(conn)
     return render_template(
-        "listar.html",
+        "movimentacoes.html",
         despachos=movs,
         tipos=tipos,
         cliente_f=cli,
@@ -666,9 +666,16 @@ def listar():
     )
 
 
-@app.route("/cadastrar", methods=["GET", "POST"])
+# Rota antiga — mantida como redirect para compatibilidade
+@app.route("/despachos")
 @login_required
-def cadastrar():
+def listar():
+    return redirect(url_for("listar_movimentacoes", **request.args))
+
+
+@app.route("/nova-movimentacao", methods=["GET", "POST"])
+@login_required
+def nova_movimentacao():
     eid = get_eid()
     conn = get_db()
     tipos = q(
@@ -752,13 +759,20 @@ def cadastrar():
         return redirect(url_for("ver_qrcode", id=mid))
     close_db(conn)
     return render_template(
-        "cadastrar.html", tipos=tipos, consultores=consultores, produtos=produtos
+        "nova_movimentacao.html", tipos=tipos, consultores=consultores, produtos=produtos
     )
+
+
+# Rota antiga — mantida como redirect para compatibilidade
+@app.route("/cadastrar", methods=["GET", "POST"])
+@login_required
+def cadastrar():
+    return redirect(url_for("nova_movimentacao"))
 
 
 @app.route("/editar/<int:id>", methods=["GET", "POST"])
 @login_required
-def editar(id):
+def editar_movimentacao(id):
     eid = get_eid()
     conn = get_db()
     mov = q(
@@ -771,11 +785,11 @@ def editar(id):
     if not mov:
         close_db(conn)
         flash("Não encontrado.", "danger")
-        return redirect(url_for("listar"))
+        return redirect(url_for("listar_movimentacoes"))
     if not session.get("perm_ver_todos") and not session.get("is_admin") and mov["consultor"] != session["consultor"]:
         close_db(conn)
         flash("Acesso negado: Você só pode acessar suas próprias movimentações.", "danger")
-        return redirect(url_for("listar"))
+        return redirect(url_for("listar_movimentacoes"))
     if mov.get("finalizado_em"):
         mov["data_confirmacao"] = mov["finalizado_em"].strftime("%d/%m/%Y %H:%M:%S")
     tipos = q(
@@ -823,11 +837,16 @@ def editar(id):
         conn.commit()
         close_db(conn)
         flash("Movimentação atualizada!", "success")
-        return redirect(url_for("listar"))
+        return redirect(url_for("listar_movimentacoes"))
     close_db(conn)
     return render_template(
-        "editar.html", despacho=mov, tipos=tipos, consultores=consultores
+        "editar_movimentacao.html", despacho=mov, tipos=tipos, consultores=consultores
     )
+
+
+# Alias de compatibilidade — a função editar() redireciona para editar_movimentacao()
+def editar(id):
+    return redirect(url_for("editar_movimentacao", id=id))
 
 
 @app.route("/aprovar/<int:id>", methods=["POST"])
@@ -843,7 +862,7 @@ def aprovar_movimentacao(id):
     conn.commit()
     close_db(conn)
     flash("Movimentação aprovada com sucesso!", "success")
-    return redirect(url_for("editar", id=id))
+    return redirect(url_for("editar_movimentacao", id=id))
 
 
 @app.route("/arquivar/<int:id>", methods=["POST"])
@@ -859,7 +878,7 @@ def arquivar(id):
     conn.commit()
     close_db(conn)
     flash("Arquivado.", "success")
-    return redirect(url_for("listar"))
+    return redirect(url_for("listar_movimentacoes"))
 
 
 @app.route("/desarquivar/<int:id>", methods=["POST"])
@@ -875,7 +894,7 @@ def desarquivar(id):
     conn.commit()
     close_db(conn)
     flash("Restaurado.", "success")
-    return redirect(url_for("listar"))
+    return redirect(url_for("listar_movimentacoes"))
 
 
 @app.route("/excluir/<int:id>", methods=["POST"])
@@ -889,7 +908,7 @@ def excluir_despacho(id):
     conn.commit()
     close_db(conn)
     flash("Excluído permanentemente.", "success")
-    return redirect(url_for("listar"))
+    return redirect(url_for("listar_movimentacoes"))
 
 
 @app.route("/finalizar/<int:id>", methods=["POST"])
@@ -906,7 +925,7 @@ def finalizar(id):
     )
     if not mov:
         close_db(conn)
-        return redirect(url_for("listar"))
+        return redirect(url_for("listar_movimentacoes"))
     q(
         conn,
         "UPDATE movimentacoes SET status='Finalizado', finalizado_em=NOW() WHERE id=%s",
@@ -918,7 +937,7 @@ def finalizar(id):
     conn.commit()
     close_db(conn)
     flash("Movimentação finalizada!", "success")
-    return redirect(url_for("listar"))
+    return redirect(url_for("listar_movimentacoes"))
 
 
 @app.route("/cancelar/<int:id>", methods=["POST"])
@@ -938,7 +957,7 @@ def cancelar(id):
     conn.commit()
     close_db(conn)
     flash("Cancelado.", "warning")
-    return redirect(url_for("listar"))
+    return redirect(url_for("listar_movimentacoes"))
 
 
 @app.route("/qrcode/<int:id>")
@@ -955,7 +974,7 @@ def ver_qrcode(id):
     )
     if not mov:
         flash("Não encontrado.", "danger")
-        return redirect(url_for("listar"))
+        return redirect(url_for("listar_movimentacoes"))
         
     # Regenera o QR Code dinamicamente usando o Host atual que o usuário está acessando
     # (Suporta ngrok / grok / proxies e localhost de forma transparente)
@@ -1049,15 +1068,15 @@ def conferencia(despacho_id):
     if not mov:
         close_db(conn)
         flash("Não encontrado.", "danger")
-        return redirect(url_for("listar"))
+        return redirect(url_for("listar_movimentacoes"))
     if not session.get("perm_ver_todos") and not session.get("is_admin") and mov["consultor"] != session["consultor"]:
         close_db(conn)
         flash("Acesso negado: Você só pode conferir suas próprias movimentações.", "danger")
-        return redirect(url_for("listar"))
+        return redirect(url_for("listar_movimentacoes"))
     if mov.get("status") == "Aguardando Aprovação":
         close_db(conn)
         flash("Esta movimentação requer aprovação de um administrador antes de ser conferida.", "warning")
-        return redirect(url_for("listar"))
+        return redirect(url_for("listar_movimentacoes"))
     itens = q(
         conn,
         "SELECT * FROM itens_movimentacao WHERE movimentacao_id=%s ORDER BY id",
@@ -1194,7 +1213,7 @@ def finalizar_conferencia(id):
     conn.commit()
     close_db(conn)
     flash(f"Despacho finalizado ({novo_status})!", "success")
-    return redirect(url_for("listar"))
+    return redirect(url_for("listar_movimentacoes"))
 
 
 @app.route("/importar", methods=["GET", "POST"])

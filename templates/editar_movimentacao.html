@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Editar Movimentação #{{ despacho.id }} — OperaControl{% endblock %}
+{% block page_title %}Editar Movimentação #{{ despacho.id }}{% endblock %}
+{% block head %}
+{% if despacho.status == 'Entregue' and despacho.entrega_latitude and despacho.entrega_longitude %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+{% endif %}
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Editar Movimentação <span style="color:var(--brand);">#{{ despacho.id }}</span></h2>
+    <p>{{ despacho.numero_doc or despacho.id }} — {{ despacho.cliente }}</p>
+  </div>
+  <div class="page-header-actions">
+    {% if (session.is_admin or session.perm_configuracoes) and despacho.status == 'Aguardando Aprovação' %}
+    <form method="POST" action="{{ url_for('aprovar_movimentacao', id=despacho.id) }}" style="display:inline;">
+      <button type="submit" class="btn btn-success"><i class="fas fa-circle-check"></i> Aprovar Movimentação</button>
+    </form>
+    {% endif %}
+    <a href="{{ url_for('ver_qrcode', id=despacho.id) }}" class="btn btn-outline"><i class="fas fa-qrcode"></i> QR Code</a>
+    <a href="{{ url_for('listar_movimentacoes') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Voltar</a>
+  </div>
+</div>
+<div class="card" style="max-width:860px;">
+  <div class="card-header"><span class="card-title"><i class="fas fa-pen"></i> Editar Dados</span></div>
+  <div class="card-body">
+    <form method="POST">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Tipo de Movimentação <span class="req">*</span></label>
+          <select name="tipo_id" class="form-control" required>
+            {% for t in tipos %}
+            <option value="{{ t.id }}" {% if t.id == despacho.tipo_id %}selected{% endif %}>{{ t.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nota Fiscal <span class="req">*</span></label>
+          <input type="text" name="numero_doc" class="form-control" value="{{ despacho.numero_doc or '' }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Número do Pedido</label>
+          <input type="text" name="observacao" class="form-control" value="{{ despacho.observacao or '' }}" placeholder="Número do Pedido">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Cliente <span class="req">*</span></label>
+          <input type="text" name="cliente" class="form-control" value="{{ despacho.cliente }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Consultor <span class="req">*</span></label>
+          <select name="consultor" class="form-control" required>
+            {% for c in consultores %}
+            <option value="{{ c.nome }}" {% if c.nome==despacho.consultor %}selected{% endif %}>{{ c.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Data <span class="req">*</span></label>
+          <input type="date" name="data" class="form-control" value="{{ despacho.data }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Destino <span class="req">*</span></label>
+          <input type="text" name="destino" class="form-control" value="{{ despacho.destino }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Desconto (R$)</label>
+          <input type="number" name="desconto" class="form-control" min="0" step="0.01" value="{{ despacho.desconto or 0 }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select name="status" class="form-control">
+            {% for s in ['Aberto', 'Aguardando Aprovação', 'Em Separação', 'Em Conferência', 'Conferido', 'Despachado', 'Entregue', 'Retirado', 'Finalizado', 'Finalizado com Divergência', 'Cancelado'] %}
+            <option value="{{ s }}" {% if despacho.status==s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      {% if despacho.data_confirmacao %}
+      <div class="alert alert-success mt-2">
+        <i class="fas fa-circle-check"></i> Entrega confirmada em: <strong>{{ despacho.data_confirmacao }}</strong>
+      </div>
+      {% endif %}
+
+      {% if despacho.status == 'Entregue' %}
+      <div class="divider"></div>
+      <div class="card mb-3" style="border-left: 4px solid var(--success); background: var(--surface);">
+        <div class="card-header" style="background: transparent; border-bottom: 1px solid var(--border);"><span class="card-title"><i class="fas fa-signature"></i> Comprovante de Entrega Digital</span></div>
+        <div class="card-body" style="padding: 16px;">
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div>
+              <p style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;margin:0;">Recebedor</p>
+              <p style="font-size:15px;font-weight:700;color:var(--text);margin-top:2px;">{{ despacho.entrega_recebedor or 'Não informado' }}</p>
+              
+              <p style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;margin-top:14px;margin-bottom:0;">Data/Hora</p>
+              <p style="font-size:14px;font-weight:600;margin-top:2px;">{{ despacho.data_confirmacao or '—' }}</p>
+              
+              {% if despacho.entrega_latitude and despacho.entrega_longitude %}
+              <p style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;margin-top:14px;margin-bottom:0;">Geolocalização</p>
+              <p style="font-size:13px;margin-top:2px;font-weight:600;">
+                <i class="fas fa-location-dot" style="color:var(--danger);"></i> {{ despacho.entrega_latitude }}, {{ despacho.entrega_longitude }}
+                <a href="https://www.google.com/maps?q={{ despacho.entrega_latitude }},{{ despacho.entrega_longitude }}" target="_blank" class="btn btn-outline btn-sm" style="padding: 2px 6px; font-size:11px; margin-left:8px; display:inline-flex; align-items:center; gap:4px;">
+                  <i class="fas fa-map-location-dot"></i> Google Maps
+                </a>
+              </p>
+              {% endif %}
+            </div>
+            
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              {% if despacho.entrega_assinatura %}
+              <p style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;margin:0;">Assinatura do Recebedor</p>
+              <div style="border:1px solid var(--border); border-radius:var(--radius); padding:10px; background:#fff; text-align:center; box-shadow: var(--shadow-sm);">
+                <img src="{{ despacho.entrega_assinatura }}" alt="Assinatura" style="max-height:90px; max-width:100%; display:block; margin:0 auto; filter: contrast(1.2);">
+              </div>
+              {% endif %}
+            </div>
+          </div>
+          
+          {% if despacho.entrega_latitude and despacho.entrega_longitude %}
+          <div style="margin-top: 20px;">
+            <p style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;margin-bottom:8px;margin-top:0;">Localização no Mapa</p>
+            <div id="deliveryMap" style="height: 250px; border-radius: var(--radius); border: 1px solid var(--border); overflow:hidden; z-index: 10;"></div>
+          </div>
+          {% else %}
+          <div style="margin-top: 20px; border: 1px dashed var(--border); padding: 18px; border-radius: var(--radius); text-align: center; color: var(--text-muted); font-size:13px; background:var(--gray-50);">
+            <i class="fas fa-location-dot"></i> Confirmação realizada sem geolocalização (Dispositivo sem GPS ou acesso via HTTP).
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="divider"></div>
+      <div class="flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Salvar</button>
+        <a href="{{ url_for('listar_movimentacoes') }}" class="btn btn-outline"><i class="fas fa-xmark"></i> Cancelar</a>
+        {% if session.is_admin or session.perm_excluir %}
+        <form method="POST" action="{{ url_for('excluir_despacho', id=despacho.id) }}" style="margin-left:auto;">
+          <button type="submit" class="btn btn-danger" data-confirm="Excluir permanentemente esta movimentação?">
+            <i class="fas fa-trash"></i> Excluir
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if despacho.status == 'Entregue' and despacho.entrega_latitude and despacho.entrega_longitude %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const lat = {{ despacho.entrega_latitude }};
+    const lng = {{ despacho.entrega_longitude }};
+    
+    // Inicializar o mapa Leaflet
+    const map = L.map('deliveryMap').setView([lat, lng], 15);
+    
+    // Adicionar camada OpenStreetMap
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+    
+    // Adicionar pin indicador
+    const marker = L.marker([lat, lng]).addTo(map);
+    marker.bindPopup("<b>Local da Entrega</b><br>Movimentação #{{ despacho.id }}").openPopup();
+  });
+</script>
+{% endif %}
+{% endblock %}

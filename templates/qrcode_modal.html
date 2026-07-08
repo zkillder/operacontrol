@@ -7,7 +7,7 @@
     <h2>QR Code — Despacho <span style="color:var(--brand);">#{{ despacho_id }}</span></h2>
     <p>Escaneie para confirmar o recebimento da mercadoria</p>
   </div>
-  <a href="{{ url_for('listar') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Voltar</a>
+  <a href="{{ url_for('listar_movimentacoes') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Voltar</a>
 </div>
 
 <div class="grid-2" style="max-width:860px;">
@@ -54,8 +54,8 @@
         <i class="fas fa-info-circle"></i>
         O cliente escaneia este QR Code na entrega para confirmar o recebimento automaticamente.
       </div>
-      <a href="{{ url_for('cadastrar') }}" class="btn btn-success btn-block mt-2">
-        <i class="fas fa-plus"></i> Novo Despacho
+      <a href="{{ url_for('nova_movimentacao') }}" class="btn btn-success btn-block mt-2">
+        <i class="fas fa-plus"></i> Nova Movimentação
       </a>
     </div>
   </div>
