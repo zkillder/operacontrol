@@ -35,3 +35,7 @@ serviceAccountKey.json
 
 # Antigravity/Cursor generated temporary files
 .cursorrules
+
+#Ingnorar ANOTAÇÃO
+ANOTAÇÃO.md
+BUSINESS-RULES.md
